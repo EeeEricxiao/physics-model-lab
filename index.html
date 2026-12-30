@@ -1,0 +1,2899 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>物理题模型实验室 · 精工版</title>
+<style>
+  :root {
+    --bg: #F6F4EF;
+    --surface: #FFFFFF;
+    --surface-2: #F0EDE6;
+    --surface-3: #E8E4DA;
+    --border: #E2DDD2;
+    --border-strong: #CBC4B6;
+    --ink: #181715;
+    --ink-2: #5D5850;
+    --ink-3: #8D877D;
+    --primary: #181715;
+    --accent: #C24B24;
+    --accent-soft: #FBECE6;
+    --blue: #0E6BA8;
+    --blue-soft: #E8F2F9;
+    --green: #1D7856;
+    --green-soft: #E7F3EE;
+    --ochre: #A66A1F;
+    --ochre-soft: #F7EFE2;
+    --purple: #6B4C9A;
+    --radius: 11px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 14px 16px 36px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-mark {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    background: var(--primary);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: -0.05em;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand .sub {
+    color: var(--ink-3);
+    font-size: 12px;
+    border-left: 1px solid var(--border-strong);
+    padding-left: 10px;
+  }
+  @media (max-width: 640px) { .brand .sub { display: none; } }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .save-dot {
+    font-size: 12px;
+    color: var(--green);
+    min-width: 40px;
+    text-align: right;
+  }
+  /* Grouped model bar */
+  .model-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    -webkit-overflow-scrolling: touch;
+    align-items: center;
+  }
+  .model-bar::-webkit-scrollbar { height: 0; }
+  .cat-sep {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 3px;
+  }
+  .cat-lbl {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--ink-3);
+    padding: 0 4px 0 6px;
+    font-weight: 600;
+    user-select: none;
+  }
+  .m-pill {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .14s ease;
+    white-space: nowrap;
+  }
+  .m-pill:hover { background: var(--surface-2); color: var(--ink); }
+  .m-pill.active {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+  }
+  /* Main grid */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(330px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .workspace { grid-template-columns: 1fr; }
+    .shell { padding: 10px 10px 28px; }
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  /* Canvas stage */
+  .stage-box {
+    position: relative;
+    width: 100%;
+    height: 460px;
+    background: #FCFAF6;
+    border-bottom: 1px solid var(--border);
+    user-select: none;
+  }
+  @media (max-width: 640px) { .stage-box { height: 320px; } }
+  canvas#stage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: default;
+  }
+  canvas#stage.draggable { cursor: grab; }
+  canvas#stage.dragging { cursor: grabbing; }
+  .hud-top {
+    position: absolute;
+    top: 10px; left: 12px; right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hud-left {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .chip {
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11.8px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .chip.state {
+    font-family: var(--sans);
+    font-weight: 600;
+    color: var(--accent);
+    border-color: #EBC8BC;
+    background: rgba(251,236,230,0.95);
+  }
+  .chip.ok {
+    font-family: var(--sans);
+    font-weight: 600;
+    color: var(--green);
+    border-color: #BBDCD0;
+    background: rgba(231,243,238,0.95);
+  }
+  .chip.drag-tip {
+    font-family: var(--sans);
+    color: var(--ink-2);
+    font-size: 11.5px;
+  }
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .legend-bar span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .legend-bar i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  @media (max-width: 640px) { .legend-bar { display: none; } }
+
+  /* Playback strip */
+  .transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 13px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .12s, border-color .12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn.primary:hover { background: #312F2A; }
+  .btn.soft {
+    background: var(--accent-soft);
+    border-color: #EBC3B4;
+    color: var(--accent);
+  }
+  .btn.icon { padding: 5px 8px; font-family: var(--mono); }
+  .scrubber-wrap {
+    position: relative;
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 140px;
+  }
+  .event-marks {
+    position: relative;
+    height: 14px;
+    width: 100%;
+  }
+  .ev-dot {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 10px;
+    line-height: 1;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--ochre-soft);
+    color: var(--ochre);
+    border: 1px solid #E6D2B2;
+    cursor: pointer;
+    white-space: nowrap;
+    top: 0;
+  }
+  .ev-dot:hover { background: var(--accent); color: #fff; border-color: var(--accent); z-index: 3; }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #DDD8CE;
+    border-radius: 99px;
+    outline: none;
+    margin: 2px 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: 2px solid #fff;
+    cursor: pointer;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.active { background: var(--surface-2); color: var(--ink); font-weight: 700; }
+
+  /* Metrics strip */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .metric {
+    background: var(--surface);
+    padding: 9px 12px;
+  }
+  .metric .k { font-size: 11px; color: var(--ink-3); }
+  .metric .v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-top: 1px;
+  }
+  .metric.hi .v { color: var(--accent); }
+
+  /* Analysis plot area */
+  .plot-area { padding: 11px 14px 13px; }
+  .plot-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .plot-tabs { display: flex; gap: 4px; }
+  .p-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .p-tab.active {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .toggles {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .toggles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  canvas#chart {
+    display: block;
+    width: 100%;
+    height: 185px;
+  }
+
+  /* Right inspector */
+  .side-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .s-tab {
+    border: 0;
+    background: transparent;
+    padding: 10px 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-2);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .s-tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .side-body { padding: 14px 15px; }
+  .presets-wrap {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sub-h {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+    margin: 0 0 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .preset-chip {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .12s;
+  }
+  .preset-chip:hover { border-color: var(--ink); color: var(--ink); }
+  .preset-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .param-row { margin-bottom: 11px; }
+  .param-row:last-child { margin-bottom: 0; }
+  .param-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+  .param-head label { font-size: 12.8px; color: var(--ink); }
+  .num-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .num-input {
+    width: 62px;
+    padding: 2px 5px;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--accent);
+    font-weight: 600;
+    background: #FCFAF6;
+  }
+  .num-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .unit { font-size: 11.5px; color: var(--ink-3); min-width: 24px; }
+  .mode-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .mode-btn {
+    flex: 1;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .mode-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* Derivation steps */
+  .step-card {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 11px;
+    margin-bottom: 9px;
+    background: #FCFAF6;
+  }
+  .step-card.key { border-left-color: var(--accent); background: #FEF9F6; }
+  .step-card.res { border-left-color: var(--green); background: #F5FBF8; }
+  .step-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .step-math {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .step-desc {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 2px;
+  }
+  .jump-link {
+    border: 0;
+    background: var(--ochre-soft);
+    color: var(--ochre);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  .jump-link:hover { background: var(--accent); color: #fff; }
+  .warn-box {
+    background: var(--ochre-soft);
+    border: 1px solid #E6D2B2;
+    color: #6B4411;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+
+  /* Problem parser & saved cards */
+  textarea {
+    width: 100%;
+    min-height: 82px;
+    resize: vertical;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-family: var(--sans);
+    font-size: 12.8px;
+    color: var(--ink);
+    background: #FCFAF6;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--ink); background: #fff; }
+  .btn-row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+  .parse-msg { font-size: 12px; color: var(--ink-2); margin-top: 7px; }
+  .saved-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; margin-top: 8px; }
+  .saved-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #FCFAF6;
+    cursor: pointer;
+  }
+  .saved-item:hover { background: var(--surface-2); }
+  .saved-item .t { font-size: 12.5px; font-weight: 500; }
+  .saved-item .m { font-size: 11px; color: var(--ink-3); }
+  .x-btn {
+    border: 0; background: transparent; color: var(--ink-3);
+    font-size: 15px; cursor: pointer; padding: 0 4px;
+  }
+  .x-btn:hover { color: var(--accent); }
+  .hint-foot { font-size: 11.5px; color: var(--ink-3); margin-top: 8px; line-height: 1.5; }
+
+  body.present .workspace { grid-template-columns: 1fr; }
+  body.present .workspace > .card:last-child { display: none; }
+  body.present .stage-box { height: 64vh; min-height: 440px; }
+  body.present .metric .v { font-size: 18px; }
+  body.present .brand .sub { display: inline; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="logo-mark">F=ma</div>
+      <h1>物理题模型实验室</h1>
+      <span class="sub">教学级受力分析 · 临界点推演 · 拖拽调参</span>
+    </div>
+    <div class="header-actions">
+      <span class="save-dot" id="saveDot"></span>
+      <button class="btn" id="presentBtn">讲课全屏</button>
+      <button class="btn" id="exportPngBtn">导出 PNG 图解</button>
+      <button class="btn soft" id="askAgentBtn" style="display:none;">发给 Eee 拆题</button>
+    </div>
+  </header>
+
+  <nav class="model-bar" id="modelBar"></nav>
+
+  <div class="workspace">
+    <div class="card">
+      <div class="stage-box">
+        <canvas id="stage"></canvas>
+        <div class="hud-top">
+          <div class="hud-left">
+            <span class="chip" id="timeChip">t = 0.00 s</span>
+            <span class="chip state" id="stateChip" style="display:none;"></span>
+            <span class="chip drag-tip" id="dragTip"></span>
+          </div>
+          <div class="legend-bar" id="legendBar"></div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="btn primary" id="playBtn">暂停</button>
+        <button class="btn icon" id="prevBtn" title="后退 0.02s">−帧</button>
+        <button class="btn icon" id="nextBtn" title="前进 0.02s">+帧</button>
+        <button class="btn" id="replayBtn">重播</button>
+        <div class="scrubber-wrap">
+          <div class="event-marks" id="eventMarks"></div>
+          <input type="range" id="scrubber" min="0" max="1000" value="0" />
+        </div>
+        <div class="seg" id="speedSeg">
+          <button data-s="0.25">0.25x</button>
+          <button data-s="0.5">0.5x</button>
+          <button data-s="1" class="active">1x</button>
+          <button data-s="2">2x</button>
+        </div>
+      </div>
+
+      <div class="metrics" id="metrics"></div>
+
+      <div class="plot-area">
+        <div class="plot-head">
+          <div class="plot-tabs" id="plotTabs">
+            <button class="p-tab active" data-plot="time">时间曲线</button>
+            <button class="p-tab" data-plot="phase">相空间图</button>
+            <button class="p-tab" data-plot="energy">能量构成</button>
+          </div>
+          <div class="toggles">
+            <label><input type="checkbox" id="optVec" checked /> 矢量</label>
+            <label><input type="checkbox" id="optDecomp" checked /> 正交分解</label>
+            <label><input type="checkbox" id="optStrobe" checked /> 频闪点</label>
+          </div>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="side-tabs" id="sideTabs">
+        <button class="s-tab active" data-pane="params">参数与例题</button>
+        <button class="s-tab" data-pane="steps">分步解析</button>
+        <button class="s-tab" data-pane="cards">题干 / 题卡</button>
+      </div>
+
+      <div class="side-body" id="pane-params">
+        <div class="presets-wrap">
+          <div class="sub-h">
+            <span>经典例题预设</span>
+            <button class="btn" id="resetDefaultBtn" style="padding:2px 8px;font-size:11.5px;">恢复默认</button>
+          </div>
+          <div class="preset-chips" id="presetChips"></div>
+        </div>
+        <div id="modeArea"></div>
+        <div id="paramList"></div>
+      </div>
+
+      <div class="side-body" id="pane-steps" style="display:none;">
+        <div id="stepsList"></div>
+      </div>
+
+      <div class="side-body" id="pane-cards" style="display:none;">
+        <div class="sub-h"><span>粘贴题干 → 本地识别并自动建模</span></div>
+        <textarea id="problemText" placeholder="例：一传送带水平向右以 4 m/s 匀速运行，长度 6 m，将滑块轻放在左端，动摩擦因数 μ=0.2，求到达右端的时间和摩擦生热。"></textarea>
+        <div class="btn-row">
+          <button class="btn primary" id="parseBtn">识别并建模</button>
+          <button class="btn" id="saveCardBtn">存为题卡</button>
+        </div>
+        <div class="parse-msg" id="parseMsg">支持：抛体、斜面、传送带、板块叠放、弹簧振子、单摆、竖直圆周（绳/杆）、有界磁场、一维碰撞。</div>
+        <div class="sub-h" style="margin-top:16px;"><span>我的题卡</span></div>
+        <div class="saved-list" id="savedList"></div>
+        <div class="hint-foot">提示：若在工作台「小应用」里打开，题卡会自动保存到云端；单独打开 HTML 时保存在当前浏览器本地。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const G = 9.8;
+  const COL = {
+    ink: '#181715',
+    ink2: '#5D5850',
+    ink3: '#8D877D',
+    gridMinor: '#F0EDE5',
+    gridMajor: '#E2DDD2',
+    axis: '#9E978B',
+    accent: '#C24B24',
+    accentFade: 'rgba(194,75,36,0.22)',
+    blue: '#0E6BA8',
+    blueFade: 'rgba(14,107,168,0.18)',
+    green: '#1D7856',
+    greenFade: 'rgba(29,120,86,0.16)',
+    ochre: '#A66A1F',
+    purple: '#6B4C9A',
+    ghost: '#9E988D',
+    metal1: '#D8D4CA',
+    metal2: '#B5AFA2',
+    wood: '#EFEAE0'
+  };
+
+  // --- Shared math & RK4 ---
+  function rk4(y, dt, f) {
+    const k1 = f(y);
+    const y2 = y.map((v, i) => v + 0.5 * dt * k1[i]);
+    const k2 = f(y2);
+    const y3 = y.map((v, i) => v + 0.5 * dt * k2[i]);
+    const k3 = f(y3);
+    const y4 = y.map((v, i) => v + dt * k3[i]);
+    const k4 = f(y4);
+    return y.map((v, i) => v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+  }
+  const rad = d => d * Math.PI / 180;
+  const deg = r => r * 180 / Math.PI;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f2 = v => (isFinite(v) ? v.toFixed(2) : '∞');
+  const f1 = v => (isFinite(v) ? v.toFixed(1) : '∞');
+
+  function getPt(pts, t) {
+    if (!pts || !pts.length) return null;
+    if (t <= pts[0].t) return pts[0];
+    const last = pts[pts.length - 1];
+    if (t >= last.t) return last;
+    let lo = 0, hi = pts.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pts[mid].t <= t) lo = mid; else hi = mid;
+    }
+    const a = pts[lo], b = pts[hi];
+    const u = (t - a.t) / Math.max(1e-9, b.t - a.t);
+    const out = {};
+    for (const k of Object.keys(a)) {
+      if (typeof a[k] === 'number' && typeof b[k] === 'number') out[k] = a[k] + (b[k] - a[k]) * u;
+      else out[k] = a[k];
+    }
+    return out;
+  }
+
+  // --- Model definitions ---
+  const GROUPS = [
+    { label: '力学', ids: ['projectile', 'incline', 'conveyor', 'plank'] },
+    { label: '圆周/振动', ids: ['spring', 'pendulum', 'loop'] },
+    { label: '电磁', ids: ['bfield'] },
+    { label: '动量', ids: ['collision'] }
+  ];
+
+  const MODELS = {
+    projectile: {
+      name: '斜抛 / 平抛',
+      dragTip: '可直接拖拽速度箭头或发射点高度',
+      legend: [
+        { c: COL.accent, l: '实际轨迹' },
+        { c: COL.blue, l: '速度 v / 分量' },
+        { c: COL.ochre, l: '加速度' },
+        { c: COL.ghost, l: '理想对照' }
+      ],
+      presets: [
+        { name: '平抛落地', vals: { v0: 14, angle: 0, h0: 12, g: 9.8, k: 0 } },
+        { name: '45°最大射程', vals: { v0: 20, angle: 45, h0: 0, g: 9.8, k: 0 } },
+        { name: '空气阻力对比', vals: { v0: 22, angle: 48, h0: 0, g: 9.8, k: 0.25 } }
+      ],
+      params: [
+        { id: 'v0', label: '初速度 v₀', min: 2, max: 35, step: 0.5, def: 18, unit: 'm/s' },
+        { id: 'angle', label: '抛射角 θ（0°=平抛）', min: 0, max: 85, step: 1, def: 42, unit: '°' },
+        { id: 'h0', label: '初始高度 h₀', min: 0, max: 25, step: 0.5, def: 4, unit: 'm' },
+        { id: 'g', label: '重力加速度 g', min: 1.6, max: 20, step: 0.2, def: 9.8, unit: 'm/s²' },
+        { id: 'k', label: '空气阻力 k/m', min: 0, max: 0.8, step: 0.02, def: 0, unit: 's⁻¹' }
+      ],
+      simulate(p) {
+        const dt = 0.015;
+        const vx0 = p.v0 * Math.cos(rad(p.angle)), vy0 = p.v0 * Math.sin(rad(p.angle));
+        const run = (k) => {
+          let st = [0, p.h0, vx0, vy0], t = 0, maxH = p.h0, tApex = 0;
+          const pts = [{ t, x: 0, y: p.h0, vx: vx0, vy: vy0, ax: -k * vx0, ay: -p.g - k * vy0, Ek: 0.5 * p.v0 * p.v0, Ep: p.g * p.h0 }];
+          while (t < 30) {
+            const nxt = rk4(st, dt, s => [s[2], s[3], -k * s[2], -p.g - k * s[3]]);
+            t += dt;
+            if (nxt[1] < 0) {
+              const frac = st[1] / Math.max(1e-9, st[1] - nxt[1]);
+              const fx = st[0] + frac * (nxt[0] - st[0]);
+              const fvx = st[2] + frac * (nxt[2] - st[2]);
+              const fvy = st[3] + frac * (nxt[3] - st[3]);
+              const ft = t - dt + frac * dt;
+              pts.push({ t: ft, x: fx, y: 0, vx: fvx, vy: fvy, ax: -k * fvx, ay: -p.g - k * fvy, Ek: 0.5 * (fvx * fvx + fvy * fvy), Ep: 0 });
+              break;
+            }
+            st = nxt;
+            if (st[1] > maxH) { maxH = st[1]; tApex = t; }
+            pts.push({
+              t, x: st[0], y: st[1], vx: st[2], vy: st[3],
+              ax: -k * st[2], ay: -p.g - k * st[3],
+              Ek: 0.5 * (st[2] * st[2] + st[3] * st[3]), Ep: p.g * st[1]
+            });
+          }
+          const last = pts[pts.length - 1];
+          return { pts, maxH, tApex, range: last.x, duration: last.t, vEnd: Math.hypot(last.vx, last.vy), E0: 0.5 * p.v0 * p.v0 + p.g * p.h0 };
+        };
+        const main = run(p.k);
+        const ideal = p.k > 0 ? run(0) : main;
+        const events = [];
+        if (p.angle > 0 && main.tApex > 0.05) events.push({ t: main.tApex, label: '最高点' });
+        events.push({ t: main.duration, label: '落地' });
+        const loss = main.pts[main.pts.length - 1];
+        return {
+          ...main, vx0, vy0, idealPts: ideal.pts, idealRange: ideal.range, idealMaxH: ideal.maxH, events,
+          phaseSpec: { x: pt => pt.y, y: pt => pt.vy, xl: '高度 y (m)', yl: '竖直速度 vᵧ (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.y, color: COL.accent, label: 'y (m)' },
+            { fn: pt => pt.vy, color: COL.blue, label: 'vᵧ (m/s)' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek/m', v: pt.Ek, c: COL.blue },
+            { l: '势能 Ep/m', v: pt.Ep, c: COL.accent },
+            { l: '耗散 Q/m', v: Math.max(0, main.E0 - pt.Ek - pt.Ep), c: COL.ochre }
+          ],
+          metrics: [
+            { k: '飞行时间', v: f2(main.duration) + ' s' },
+            { k: '水平射程', v: f2(main.range) + ' m', hi: true },
+            { k: '最大高度', v: f2(main.maxH) + ' m' },
+            { k: '落地速率', v: f2(main.vEnd) + ' m/s' },
+            { k: '落地角', v: f1(deg(Math.atan2(Math.abs(loss.vy), Math.max(1e-5, loss.vx)))) + '°' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 正交分解初速度',
+              math: `v₀ₓ = ${p.v0}·cos${p.angle}° = ${f2(vx0)} m/s\nv₀ᵧ = ${p.v0}·sin${p.angle}° = ${f2(vy0)} m/s`,
+              desc: p.k === 0 ? '水平方向匀速直线，竖直方向匀变速直线（g 恒定）。' : `加入线性空气阻力 a_drag = -${p.k}·v，水平速度也持续衰减。`
+            },
+            p.angle > 0 ? {
+              title: '② 最高点（临界条件 vᵧ = 0）', tJump: main.tApex,
+              math: `t_top = ${f2(main.tApex)} s,   H_max = ${f2(main.maxH)} m`,
+              desc: '此刻只有水平速度，竖直瞬时速度为零但加速度仍向下。'
+            } : {
+              title: '② 平抛竖直自由落体',
+              math: `h₀ = ½g t²  ⇒  t = √(2×${p.h0}/${p.g}) = ${f2(main.duration)} s`,
+              desc: '水平位移与竖直下落彼此独立，飞行时间只由高度决定。'
+            },
+            {
+              kind: 'res', title: '③ 落地射程与速度', tJump: main.duration,
+              math: `R = ${f2(main.range)} m${p.k > 0 ? `（比理想少 ${f2(Math.max(0, ideal.range - main.range))} m）` : ''}\nv_end = ${f2(main.vEnd)} m/s`,
+              desc: p.k === 0 && p.h0 === 0 ? '同一初速下 θ 与 90°−θ 射程相等，45° 最大。' : '点击右上时间标签可直接跳到该时刻核对矢量三角形。'
+            }
+          ]
+        };
+      }
+    },
+
+    incline: {
+      name: '斜面滑块',
+      dragTip: '拖拽滑块调整起点位置',
+      legend: [
+        { c: COL.accent, l: '重力 mg' },
+        { c: COL.green, l: '支持力 N' },
+        { c: COL.ochre, l: '摩擦 f' },
+        { c: COL.purple, l: '外力 F' },
+        { c: COL.blue, l: '速度 v' }
+      ],
+      presets: [
+        { name: '上滑后锁死', vals: { angle: 25, m: 2, mu: 0.55, v0: 6, F: 0 } },
+        { name: '上滑后滑回', vals: { angle: 35, m: 2, mu: 0.2, v0: 6, F: 0 } },
+        { name: '临界匀速下滑', vals: { angle: 30, m: 2, mu: 0.58, v0: -3, F: 0 } }
+      ],
+      params: [
+        { id: 'angle', label: '斜面倾角 θ', min: 5, max: 60, step: 1, def: 32, unit: '°' },
+        { id: 'm', label: '质量 m', min: 0.5, max: 10, step: 0.5, def: 2, unit: 'kg' },
+        { id: 'mu', label: '摩擦因数 μ', min: 0, max: 1.0, step: 0.02, def: 0.25, unit: '' },
+        { id: 'v0', label: '沿斜面初速 v₀（+=上滑）', min: -8, max: 10, step: 0.5, def: 5, unit: 'm/s' },
+        { id: 'F', label: '沿斜面外力 F（+=向上）', min: -30, max: 40, step: 1, def: 0, unit: 'N' },
+        { id: 's0', label: '初始位置 s₀', min: 0.6, max: 9.0, step: 0.2, def: 2.0, unit: 'm' }
+      ],
+      simulate(p) {
+        const th = rad(p.angle), sin = Math.sin(th), cos = Math.cos(th);
+        const gx = p.m * G * sin, N = p.m * G * cos, fmax = p.mu * N;
+        const Fdrive = p.F - gx; // + up slope
+        const L = 10, dt = 0.015;
+        let s = p.s0, v = p.v0, t = 0, Q = 0;
+        let locked0 = false, tStop = null, tTurn = null;
+        let sMax = s, vPrev = v;
+        const pts = [];
+        const E0 = 0.5 * p.m * v * v + p.m * G * s * sin;
+        for (let i = 0; i < 420; i++) {
+          let f = 0, a = 0, mode = 'slide';
+          if (Math.abs(v) < 1e-4) {
+            if (Math.abs(Fdrive) <= fmax) {
+              f = -Fdrive; a = 0; mode = 'static';
+              if (i === 0) locked0 = true;
+              else if (tStop === null) tStop = t;
+            } else {
+              f = Fdrive > 0 ? -fmax : fmax;
+              a = (Fdrive + f) / p.m;
+            }
+          } else {
+            f = v > 0 ? -fmax : fmax;
+            a = (Fdrive + f) / p.m;
+          }
+          const Ek = 0.5 * p.m * v * v, Ep = p.m * G * s * sin;
+          pts.push({ t, s, v, a, f, N, gx, mode, Ek, Ep, Q });
+          if (s > sMax) sMax = s;
+          if (t >= 5.5) break;
+          let nv = v + a * dt;
+          if (v > 0 && nv <= 0) {
+            if (Math.abs(Fdrive) <= fmax) { nv = 0; if (tStop === null) tStop = t + dt; }
+            else if (tTurn === null) tTurn = t + dt;
+          } else if (v < 0 && nv >= 0) {
+            if (Math.abs(Fdrive) <= fmax) { nv = 0; if (tStop === null) tStop = t + dt; }
+            else if (tTurn === null) tTurn = t + dt;
+          }
+          const ds = 0.5 * (v + nv) * dt;
+          if (mode === 'slide') Q += Math.abs(f * ds);
+          vPrev = v; v = nv; s += ds; t += dt;
+          if (s <= 0.3 || s >= L - 0.3) {
+            s = clamp(s, 0.3, L - 0.3);
+            pts.push({ t, s, v: 0, a: 0, f: 0, N, gx, mode: 'edge', Ek: 0, Ep: p.m * G * s * sin, Q });
+            break;
+          }
+        }
+        const events = [];
+        if (tTurn !== null) events.push({ t: tTurn, label: '折返' });
+        if (tStop !== null) events.push({ t: tStop, label: '静止锁定' });
+        const critDeg = deg(Math.atan(p.mu));
+        const aUp = (Fdrive - fmax) / p.m, aDn = (Fdrive + fmax) / p.m;
+        return {
+          pts, duration: pts[pts.length - 1].t || 1, locked0, tStop, tTurn, N, fmax, gx, Fdrive, critDeg,
+          stateLabel: locked0 ? '静摩擦平衡' : (tStop !== null ? '上滑后锁死' : (Math.abs(p.angle - critDeg) < 1.2 && p.F === 0 ? '临界匀速' : '加/减速滑动')),
+          events,
+          phaseSpec: { x: pt => pt.s, y: pt => pt.v, xl: '位置 s (m)', yl: '速度 v (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.v, color: COL.blue, label: 'v (m/s)' },
+            { fn: pt => pt.s, color: COL.accent, label: 's (m)' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '重力势能 Ep', v: pt.Ep, c: COL.accent },
+            { l: '摩擦生热 Q', v: pt.Q, c: COL.ochre }
+          ],
+          metrics: [
+            { k: 'mg·sinθ', v: f2(gx) + ' N' },
+            { k: '支持力 N', v: f2(N) + ' N' },
+            { k: '最大摩擦 μN', v: f2(fmax) + ' N' },
+            { k: '上滑 / 下滑 a', v: `${f1(aUp)} / ${f1(aDn)}`, hi: true },
+            { k: '摩擦角 arctanμ', v: f1(critDeg) + '°' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 重力正交分解（画布已标虚线矩形）',
+              math: `Gₓ = mg·sin${p.angle}° = ${f2(gx)} N\nGᵧ = N = mg·cos${p.angle}° = ${f2(N)} N\nf_max = μN = ${f2(fmax)} N`,
+              desc: `斜面临界倾角 θ_c = arctan(μ) = ${f1(critDeg)}°。`
+            },
+            {
+              title: '② 临界判据：|F − mg·sinθ| 与 μN 比较',
+              math: `F_drive = ${f2(Fdrive)} N   vs   f_max = ${f2(fmax)} N\n${Math.abs(Fdrive) <= fmax ? '⇒ |F_drive| ≤ f_max：速度归零后不会再滑！' : '⇒ |F_drive| > f_max：即使到最高点仍会折返加速！'}`,
+              desc: Math.abs(Fdrive) <= fmax ? '这是高考最爱考的「上滑到最高点是否滑回」陷阱。' : '注意上滑时 f 向下与 Gₓ 同向，下滑时 f 向上与 Gₓ 反向，两段加速度不同！'
+            },
+            {
+              kind: 'res', title: '③ 运动阶段结论', tJump: tTurn ?? tStop ?? undefined,
+              math: `上滑加速度 a₁ = ${f2(aUp)} m/s²\n下滑加速度 a₂ = ${f2(aDn)} m/s²\n最远位置 s_max = ${f2(sMax)} m, 产热 Q = ${f2(pts[pts.length - 1].Q)} J`
+            }
+          ]
+        };
+      }
+    },
+
+    conveyor: {
+      name: '传送带',
+      dragTip: '调节倾角可切换水平 / 倾斜传送带',
+      legend: [
+        { c: COL.ochre, l: '滑动/静摩擦 f' },
+        { c: COL.blue, l: '物块速度 v' },
+        { c: COL.green, l: '皮带速度 v_b' },
+        { c: COL.accent, l: '重力 mg' }
+      ],
+      presets: [
+        { name: '水平·先加速后匀速', vals: { angle: 0, vb: 4, v0: 0, mu: 0.2, L: 8, m: 2 } },
+        { name: '水平·全程匀加速', vals: { angle: 0, vb: 7, v0: 0, mu: 0.2, L: 6, m: 2 } },
+        { name: '倾斜·摩擦反转', vals: { angle: 20, vb: 4, v0: 0, mu: 0.55, L: 8, m: 2 } }
+      ],
+      params: [
+        { id: 'angle', label: '传送带倾角 θ（+=向右上方）', min: 0, max: 35, step: 1, def: 0, unit: '°' },
+        { id: 'vb', label: '皮带速度 v_b（+=向右）', min: -6, max: 9, step: 0.5, def: 4, unit: 'm/s' },
+        { id: 'v0', label: '滑块初速 v₀', min: -4, max: 9, step: 0.5, def: 0, unit: 'm/s' },
+        { id: 'mu', label: '动摩擦因数 μ', min: 0.05, max: 0.9, step: 0.05, def: 0.2, unit: '' },
+        { id: 'L', label: '传送带长度 L', min: 3, max: 14, step: 0.5, def: 8, unit: 'm' },
+        { id: 'm', label: '滑块质量 m', min: 0.5, max: 6, step: 0.5, def: 2, unit: 'kg' }
+      ],
+      simulate(p) {
+        const th = rad(p.angle), sin = Math.sin(th), cos = Math.cos(th);
+        const N = p.m * G * cos, gx = p.m * G * sin, fmax = p.mu * N;
+        const dt = 0.015;
+        let x = 0, xb = 0, v = p.v0, t = 0, xRel = 0, Q = 0;
+        let tSync = null, syncX = null, phaseLabel = '';
+        const pts = [];
+        for (let i = 0; i < 600; i++) {
+          const dv = v - p.vb;
+          let f = 0, a = 0, synced = false;
+          if (Math.abs(dv) < 0.025) {
+            if (Math.abs(gx) <= fmax) {
+              f = gx; a = 0; v = p.vb; synced = true;
+              if (tSync === null) { tSync = t; syncX = x; }
+            } else {
+              f = fmax; a = (f - gx) / p.m;
+            }
+          } else {
+            f = dv < 0 ? fmax : -fmax;
+            a = (f - gx) / p.m;
+          }
+          pts.push({ t, x, xb, v, a, f, N, gx, xRel, Q, synced });
+          if (x >= p.L) { phaseLabel = tSync !== null ? '先共速后出右端' : '全程滑动出右端'; break; }
+          if (x < -0.02 && i > 2) { phaseLabel = '滑回左端脱离'; break; }
+          if (t >= 8.5) { phaseLabel = synced ? '随带匀速' : '往复/持续滑动'; break; }
+          const nv = v + a * dt;
+          const dx = 0.5 * (v + nv) * dt;
+          const dxb = p.vb * dt;
+          if (!synced) {
+            const drel = Math.abs(dx - dxb);
+            xRel += drel;
+            Q += Math.abs(f) * drel;
+          }
+          x += dx; xb += dxb; v = nv; t += dt;
+        }
+        const events = [];
+        if (tSync !== null) events.push({ t: tSync, label: '共速' });
+        const last = pts[pts.length - 1];
+        if (last.x >= p.L) events.push({ t: last.t, label: '出右端' });
+        const aInit = pts[0].a;
+        return {
+          pts, duration: last.t || 1, tSync, syncX, N, fmax, gx, stateLabel: phaseLabel || '运行中',
+          events,
+          phaseSpec: { x: pt => pt.x, y: pt => pt.v, xl: '滑块位置 x (m)', yl: '速度 v (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.v, color: COL.blue, label: 'v_块' },
+            { fn: () => p.vb, color: COL.green, label: 'v_带' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek', v: 0.5 * p.m * pt.v * pt.v, c: COL.blue },
+            { l: '势能 ΔEp', v: p.m * G * Math.max(0, pt.x) * sin, c: COL.accent },
+            { l: '摩擦生热 Q', v: pt.Q, c: COL.ochre }
+          ],
+          metrics: [
+            { k: '初始加速度', v: f2(aInit) + ' m/s²' },
+            { k: '共速时刻 t₁', v: tSync !== null ? f2(tSync) + ' s' : '未共速', hi: true },
+            { k: '相对位移 Δx', v: f2(last.xRel) + ' m' },
+            { k: '摩擦生热 Q', v: f2(last.Q) + ' J', hi: true },
+            { k: '总耗时', v: f2(last.t) + ' s' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 初始滑动方向 → 确定摩擦力方向',
+              math: `v₀ − v_b = ${f2(p.v0 - p.vb)} m/s  ⇒  初始 f ${pts[0].f >= 0 ? '向右(+)' : '向左(−)'}\n|f| = μmg·cosθ = ${f2(fmax)} N,   a₁ = ${f2(aInit)} m/s²`,
+              desc: '摩擦力永远阻碍「物块相对皮带」的滑动，而不是阻止物块前进！'
+            },
+            {
+              title: '② 共速时刻判据（v = v_b）', tJump: tSync ?? undefined,
+              math: tSync !== null
+                ? `t₁ = ${f2(tSync)} s，此时位移 x₁ = ${f2(syncX)} m < L(${p.L} m)\n共速后判断 mg·sinθ(${f2(gx)} N) vs f_max(${f2(fmax)} N)${gx <= fmax ? ` ⇒ 切为静摩擦 f = ${f2(gx)} N 随带匀速` : ' ⇒ 仍需滑动'}`
+                : `在传送带长度 L = ${p.L} m 内未追上皮带速度，全程受滑动摩擦。`,
+              desc: '画布上皮带的橙色划痕就是物块留下的相对位移 Δx_rel。'
+            },
+            {
+              kind: 'res', title: '③ 摩擦生热（必考公式）',
+              math: `Q = f · Δx_rel = ${f2(fmax)} × ${f2(last.xRel)} = ${f2(last.Q)} J`,
+              desc: '切记用「相对路程」Δx_rel，不是滑块对地位移 x！'
+            }
+          ]
+        };
+      }
+    },
+
+    plank: {
+      name: '板块叠放',
+      dragTip: '滑块 m 叠在长木板 M 上，自动判共速与生热',
+      legend: [
+        { c: COL.accent, l: '物块 m' },
+        { c: COL.blue, l: '木板 M' },
+        { c: COL.ochre, l: '摩擦 f₁' }
+      ],
+      presets: [
+        { name: '光滑地面·共速', vals: { m: 2, M: 4, v10: 6, v20: 0, mu1: 0.3, mu2: 0 } },
+        { name: '粗糙地面·双减速', vals: { m: 2, M: 3, v10: 6, v20: 0, mu1: 0.4, mu2: 0.1 } },
+        { name: '对向滑入', vals: { m: 2, M: 4, v10: 5, v20: -2, mu1: 0.3, mu2: 0 } }
+      ],
+      params: [
+        { id: 'm', label: '上滑块质量 m', min: 0.5, max: 6, step: 0.5, def: 2, unit: 'kg' },
+        { id: 'M', label: '下木板质量 M', min: 1, max: 10, step: 0.5, def: 4, unit: 'kg' },
+        { id: 'v10', label: '滑块初速 v₁₀', min: -4, max: 10, step: 0.5, def: 6, unit: 'm/s' },
+        { id: 'v20', label: '木板初速 v₂₀', min: -4, max: 6, step: 0.5, def: 0, unit: 'm/s' },
+        { id: 'mu1', label: '块-板摩擦 μ₁', min: 0.05, max: 0.9, step: 0.05, def: 0.3, unit: '' },
+        { id: 'mu2', label: '板-地摩擦 μ₂', min: 0, max: 0.5, step: 0.05, def: 0, unit: '' }
+      ],
+      simulate(p) {
+        const dt = 0.015, f1max = p.mu1 * p.m * G, f2max = p.mu2 * (p.m + p.M) * G;
+        let x1 = 0, x2 = 0, v1 = p.v10, v2 = p.v20, t = 0, xRel = 0, Q1 = 0, Q2 = 0;
+        let tSync = null, vSync = null, tStop = null;
+        const pts = [];
+        for (let i = 0; i < 480; i++) {
+          let f1 = 0, f2g = 0, a1 = 0, a2 = 0, synced = false;
+          const dv = v1 - v2;
+          if (Math.abs(dv) < 0.03) {
+            // Check whether co-moving holds
+            const f2Needed = 0;
+            if (Math.abs(v2) < 0.02) {
+              v1 = 0; v2 = 0; a1 = 0; a2 = 0; synced = true;
+              if (tStop === null && i > 0) tStop = t;
+            } else {
+              const sgn = v2 > 0 ? -1 : 1;
+              const aCom = (sgn * f2max) / (p.m + p.M);
+              const f1Need = Math.abs(p.m * aCom);
+              if (f1Need <= f1max) {
+                a1 = a2 = aCom; f1 = p.m * aCom; f2g = sgn * f2max; synced = true;
+                if (tSync === null) { tSync = t; vSync = p.mu2 === 0 ? (p.m * p.v10 + p.M * p.v20) / (p.m + p.M) : 0.5 * (v1 + v2); v1 = v2 = vSync; }
+              } else {
+                // Breakaway
+                const f1s = (dv >= 0 ? -1 : 1) * f1max;
+                f1 = f1s; a1 = f1 / p.m; f2g = sgn * f2max; a2 = (-f1 + f2g) / p.M;
+              }
+            }
+          } else {
+            f1 = dv > 0 ? -f1max : f1max; // force on top block m
+            a1 = f1 / p.m;
+            if (Math.abs(v2) < 0.015) {
+              if (Math.abs(-f1) <= f2max) { f2g = f1; a2 = 0; }
+              else { f2g = (-f1 > 0 ? -1 : 1) * f2max; a2 = (-f1 + f2g) / p.M; }
+            } else {
+              f2g = (v2 > 0 ? -1 : 1) * f2max;
+              a2 = (-f1 + f2g) / p.M;
+            }
+          }
+          const Ek = 0.5 * p.m * v1 * v1 + 0.5 * p.M * v2 * v2;
+          pts.push({ t, x1, x2, v1, v2, a1, a2, f1, f2g, xRel, Q1, Q2, Ek, synced });
+          if (t >= 6.0 || (tStop !== null && t > tStop + 0.6)) break;
+          const nv1 = v1 + a1 * dt, nv2 = v2 + a2 * dt;
+          const dx1 = 0.5 * (v1 + nv1) * dt, dx2 = 0.5 * (v2 + nv2) * dt;
+          if (!synced) { const drel = Math.abs(dx1 - dx2); xRel += drel; Q1 += f1max * drel; }
+          Q2 += Math.abs(f2g * dx2);
+          if (!synced && (v1 - v2) * (nv1 - nv2) <= 0) { const vc = p.mu2 === 0 ? (p.m * p.v10 + p.M * p.v20) / (p.m + p.M) : 0.5 * (nv1 + nv2); v1 = vc; v2 = vc; } else { v1 = nv1; v2 = nv2; }
+          x1 += dx1; x2 += dx2; t += dt;
+        }
+        const last = pts[pts.length - 1];
+        const events = [];
+        if (tSync !== null) events.push({ t: tSync, label: '共速' });
+        if (tStop !== null) events.push({ t: tStop, label: '同止' });
+        return {
+          pts, duration: last.t || 1, tSync, vSync, tStop, f1max, f2max,
+          stateLabel: tSync !== null ? `共速后 v=${f2(vSync)}m/s` : '相对滑动',
+          events,
+          phaseSpec: { x: pt => pt.v1 - pt.v2, y: pt => pt.x1 - pt.x2, xl: '相对速度 v₁−v₂ (m/s)', yl: '相对位移 Δx (m)' },
+          timeSpec: [
+            { fn: pt => pt.v1, color: COL.accent, label: 'v₁ (块)' },
+            { fn: pt => pt.v2, color: COL.blue, label: 'v₂ (板)' }
+          ],
+          energyFn: pt => [
+            { l: '总动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '块板生热 Q₁', v: pt.Q1, c: COL.ochre },
+            { l: '板地生热 Q₂', v: pt.Q2, c: COL.ghost }
+          ],
+          metrics: [
+            { k: '共速时刻 t₁', v: tSync !== null ? f2(tSync) + ' s' : '—', hi: true },
+            { k: '共速速度', v: vSync !== null ? f2(vSync) + ' m/s' : '—' },
+            { k: '板长需求 |Δx|', v: f2(last.xRel) + ' m', hi: true },
+            { k: '块-板生热 Q₁', v: f2(last.Q1) + ' J' },
+            { k: '板-地生热 Q₂', v: f2(last.Q2) + ' J' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 隔离受力分析（f₁ 大小相等方向相反）',
+              math: `f₁_max = μ₁mg = ${f2(f1max)} N,   f₂_max = μ₂(m+M)g = ${f2(f2max)} N\n初始 a₁ = ${f2(pts[0].a1)} m/s²,   a₂ = ${f2(pts[0].a2)} m/s²`,
+              desc: p.mu2 === 0 ? '地面光滑 ⇒ 系统总动量守恒，可用 mv₁₀ + Mv₂₀ = (m+M)v_共 秒算共速！' : '地面有摩擦 ⇒ 动量不守恒，需分两段用牛二定律联立求解。'
+            },
+            {
+              title: '② 共速临界条件与板长下限', tJump: tSync ?? undefined,
+              math: tSync !== null ? `t₁ = ${f2(tSync)} s,   v_共 = ${f2(vSync)} m/s\n木板不掉下至少需要相对位移 L ≥ ${f2(last.xRel)} m` : `木板加速不够或地面阻力过大，当前时段内未完成共速。`
+            },
+            {
+              kind: 'res', title: '③ 能量与摩擦生热',
+              math: `Q₁ = μ₁mg·Δx_rel = ${f2(last.Q1)} J\nQ₂ = μ₂(m+M)g·x₂ = ${f2(last.Q2)} J`
+            }
+          ]
+        };
+      }
+    },
+
+    spring: {
+      name: '弹簧振子',
+      dragTip: '可直接左右拖拽滑块拉伸/压缩弹簧',
+      legend: [
+        { c: COL.accent, l: '回复力 F=-kx' },
+        { c: COL.blue, l: '速度 v' },
+        { c: COL.green, l: '平衡位置 x=0' }
+      ],
+      presets: [
+        { name: '简谐无阻尼', vals: { m: 2, k: 24, c: 0, x0: 1.8, v0: 0 } },
+        { name: '欠阻尼衰减', vals: { m: 2, k: 28, c: 1.4, x0: 2.0, v0: 0 } },
+        { name: '临界阻尼', vals: { m: 2, k: 32, c: 16, x0: 2.0, v0: 0 } }
+      ],
+      params: [
+        { id: 'm', label: '质量 m', min: 0.5, max: 8, step: 0.5, def: 2, unit: 'kg' },
+        { id: 'k', label: '劲度系数 k', min: 4, max: 80, step: 2, def: 24, unit: 'N/m' },
+        { id: 'c', label: '阻尼系数 c', min: 0, max: 18, step: 0.4, def: 0, unit: 'N·s/m' },
+        { id: 'x0', label: '初始位移 x₀', min: -2.5, max: 2.5, step: 0.1, def: 1.8, unit: 'm' },
+        { id: 'v0', label: '初始速度 v₀', min: -6, max: 6, step: 0.5, def: 0, unit: 'm/s' }
+      ],
+      simulate(p) {
+        const dt = 0.015, dur = 8.0;
+        let st = [p.x0, p.v0], t = 0;
+        const pts = [];
+        const w0 = Math.sqrt(p.k / p.m), T0 = 2 * Math.PI / w0;
+        const zeta = p.c / (2 * Math.sqrt(p.k * p.m));
+        const A = Math.sqrt(p.x0 * p.x0 + (p.v0 / w0) ** 2);
+        const E0 = 0.5 * p.m * p.v0 * p.v0 + 0.5 * p.k * p.x0 * p.x0;
+        while (t <= dur) {
+          const [x, v] = st;
+          const F = -p.k * x, a = (-p.k * x - p.c * v) / p.m;
+          pts.push({ t, x, v, a, F, Ek: 0.5 * p.m * v * v, Ep: 0.5 * p.k * x * x });
+          st = rk4(st, dt, s => [s[1], (-p.k * s[0] - p.c * s[1]) / p.m]);
+          t += dt;
+        }
+        return {
+          pts, duration: dur, A: Math.max(0.5, A), E0: Math.max(0.1, E0),
+          stateLabel: zeta === 0 ? '简谐振动' : zeta < 0.98 ? '欠阻尼' : zeta <= 1.05 ? '临界阻尼' : '过阻尼',
+          events: [{ t: T0 / 4, label: 'T₀/4' }, { t: T0 / 2, label: 'T₀/2' }, { t: T0, label: 'T₀' }].filter(e => e.t < dur),
+          phaseSpec: { x: pt => pt.x, y: pt => pt.v, xl: '位移 x (m)', yl: '速度 v (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.x, color: COL.accent, label: 'x (m)' },
+            { fn: pt => pt.v, color: COL.blue, label: 'v (m/s)' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '弹性势能 Ep', v: pt.Ep, c: COL.accent },
+            { l: '阻尼耗散 Q', v: Math.max(0, E0 - pt.Ek - pt.Ep), c: COL.ochre }
+          ],
+          metrics: [
+            { k: '固有周期 T₀', v: f2(T0) + ' s', hi: true },
+            { k: '角频率 ω₀', v: f2(w0) + ' rad/s' },
+            { k: '阻尼比 ζ', v: f2(zeta) },
+            { k: '等效振幅 A', v: f2(A) + ' m' },
+            { k: '最大回复力', v: f1(p.k * A) + ' N' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 动力学方程与固有频率',
+              math: `m·x'' + c·x' + k·x = 0\nω₀ = √(k/m) = ${f2(w0)} rad/s,   T₀ = 2π/ω₀ = ${f2(T0)} s`,
+              desc: '切到左下「相空间图」：无阻尼是标准椭圆，加阻尼后会向原点螺旋收敛！'
+            },
+            {
+              kind: 'res', title: '② 机械能转化',
+              math: `E₀ = ½kx₀² + ½mv₀² = ${f2(E0)} J\nv_max ≈ ω₀A = ${f2(w0 * A)} m/s（经过 x=0 时最大）`
+            }
+          ]
+        };
+      }
+    },
+
+    pendulum: {
+      name: '单摆',
+      dragTip: '直接拖拽摆球设定初始偏角 θ₀',
+      legend: [
+        { c: COL.green, l: '绳拉力 T' },
+        { c: COL.accent, l: '重力 mg / 分量' },
+        { c: COL.blue, l: '切向速度 v' }
+      ],
+      presets: [
+        { name: '小角简谐 (10°)', vals: { L: 1.5, m: 1, theta0: 10, g: 9.8, b: 0 } },
+        { name: '大角非线性 (95°)', vals: { L: 1.5, m: 1, theta0: 95, g: 9.8, b: 0 } },
+        { name: '阻尼衰减摆', vals: { L: 1.5, m: 1, theta0: 65, g: 9.8, b: 0.35 } }
+      ],
+      params: [
+        { id: 'L', label: '摆长 L', min: 0.4, max: 4.0, step: 0.1, def: 1.5, unit: 'm' },
+        { id: 'm', label: '质量 m', min: 0.2, max: 5.0, step: 0.2, def: 1.0, unit: 'kg' },
+        { id: 'theta0', label: '初始偏角 θ₀', min: 5, max: 145, step: 1, def: 50, unit: '°' },
+        { id: 'g', label: '重力加速度 g', min: 1.6, max: 20, step: 0.2, def: 9.8, unit: 'm/s²' },
+        { id: 'b', label: '阻尼系数 b', min: 0, max: 1.0, step: 0.05, def: 0, unit: 's⁻¹' }
+      ],
+      simulate(p) {
+        const dt = 0.015, dur = 8.0;
+        let st = [rad(p.theta0), 0], t = 0, maxV = 0;
+        const E0 = p.m * p.g * p.L * (1 - Math.cos(rad(p.theta0)));
+        const pts = [];
+        while (t <= dur) {
+          const [th, om] = st;
+          const v = p.L * om;
+          if (Math.abs(v) > maxV) maxV = Math.abs(v);
+          const T = p.m * p.g * Math.cos(th) + p.m * p.L * om * om;
+          pts.push({ t, th, om, v, T, Ek: 0.5 * p.m * v * v, Ep: p.m * p.g * p.L * (1 - Math.cos(th)) });
+          st = rk4(st, dt, s => [s[1], -(p.g / p.L) * Math.sin(s[0]) - p.b * s[1]]);
+          t += dt;
+        }
+        const T0 = 2 * Math.PI * Math.sqrt(p.L / p.g);
+        const r0 = rad(p.theta0);
+        const Tnl = T0 * (1 + (r0 * r0) / 16 + (11 * r0 ** 4) / 3072);
+        const err = (Tnl / T0 - 1) * 100;
+        return {
+          pts, duration: dur, E0: Math.max(0.1, E0),
+          stateLabel: p.theta0 <= 15 ? '小角近似区' : `大角偏差 +${err.toFixed(1)}%`,
+          events: [{ t: Tnl / 4, label: '最低点' }],
+          phaseSpec: { x: pt => deg(pt.th), y: pt => pt.om, xl: '偏角 θ (°)', yl: '角速度 ω (rad/s)' },
+          timeSpec: [
+            { fn: pt => deg(pt.th), color: COL.accent, label: 'θ (°)' },
+            { fn: pt => pt.v * 10, color: COL.blue, label: '10v' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '重力势能 Ep', v: pt.Ep, c: COL.accent },
+            { l: '耗散 Q', v: Math.max(0, E0 - pt.Ek - pt.Ep), c: COL.ochre }
+          ],
+          metrics: [
+            { k: '小角周期 T₀', v: f2(T0) + ' s' },
+            { k: '真实周期≈', v: f2(Tnl) + ' s', hi: true },
+            { k: '最低点速率', v: f2(maxV) + ' m/s' },
+            { k: '最大拉力 T', v: f2(p.m * p.g * (3 - 2 * Math.cos(r0))) + ' N' },
+            { k: '能量 E₀', v: f2(E0) + ' J' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 径向与切向受力分解',
+              math: `切向：mg·sinθ = -mL·α\n径向：T − mg·cosθ = m·v²/L`,
+              desc: '在最低点 θ=0 时速度最大，绳拉力 T_max = mg(3 − 2cosθ₀)。'
+            },
+            {
+              kind: 'res', title: '② 小角近似 vs 非线性周期',
+              math: `T₀ = 2π√(L/g) = ${f2(T0)} s\n大角修正 T ≈ ${f2(Tnl)} s（误差 +${err.toFixed(2)}%）`,
+              desc: '开启「正交分解」可直接在画布上看到 mg·cosθ 与 mg·sinθ 分量虚线。'
+            }
+          ]
+        };
+      }
+    },
+
+    loop: {
+      name: '竖直圆周(绳/杆)',
+      dragTip: '对比轻绳脱轨抛体 vs 轻杆受压支持',
+      hasMode: true,
+      modes: [
+        { id: 'rope', label: '轻绳模型（v_top≥√gR）' },
+        { id: 'rod', label: '轻杆模型（v_top≥0）' }
+      ],
+      legend: [
+        { c: COL.green, l: '拉力 T>0' },
+        { c: COL.purple, l: '杆支持力 T<0' },
+        { c: COL.accent, l: '重力 mg' },
+        { c: COL.blue, l: '速度 v' }
+      ],
+      presets: [
+        { name: '绳·刚好过顶', vals: { R: 1.5, m: 1, vBot: 8.6, mode: 'rope' } },
+        { name: '绳·中途脱轨！', vals: { R: 1.5, m: 1, vBot: 7.2, mode: 'rope' } },
+        { name: '杆·顶点受压', vals: { R: 1.5, m: 1, vBot: 8.0, mode: 'rod' } }
+      ],
+      params: [
+        { id: 'R', label: '轨道半径 R', min: 0.8, max: 3.0, step: 0.1, def: 1.5, unit: 'm' },
+        { id: 'm', label: '小球质量 m', min: 0.5, max: 4.0, step: 0.5, def: 1.0, unit: 'kg' },
+        { id: 'vBot', label: '最低点速度 v_底', min: 3.0, max: 14.0, step: 0.1, def: 7.4, unit: 'm/s' }
+      ],
+      simulate(p) {
+        const mode = p.mode || 'rope';
+        const vCritRope = Math.sqrt(5 * G * p.R), vCritRod = Math.sqrt(4 * G * p.R);
+        const dt = 0.01;
+        // phi = 0 at bottom, counter-clockwise up to pi at top
+        let phi = 0, om = p.vBot / p.R, t = 0, detached = false, tDetach = null;
+        let x = 0, y = -p.R, vx = p.vBot, vy = 0;
+        const pts = [];
+        const E0 = 0.5 * p.m * p.vBot * p.vBot;
+        let minT = Infinity;
+        for (let i = 0; i < 420; i++) {
+          if (!detached) {
+            x = p.R * Math.sin(phi);
+            y = -p.R * Math.cos(phi);
+            vx = p.R * om * Math.cos(phi);
+            vy = p.R * om * Math.sin(phi);
+            const v = Math.abs(p.R * om);
+            const T = p.m * v * v / p.R + p.m * G * Math.cos(phi);
+            if (T < minT) minT = T;
+            if (mode === 'rope' && T < 0 && Math.cos(phi) < 0) {
+              detached = true; tDetach = t;
+            }
+            pts.push({ t, phi, om, x, y, vx, vy, v, T, detached: false, Ek: 0.5 * p.m * v * v, Ep: p.m * G * (y + p.R) });
+            if (!detached) {
+              const nxt = rk4([phi, om], dt, s => [s[1], -(G / p.R) * Math.sin(s[0])]);
+              phi = nxt[0]; om = nxt[1]; t += dt;
+            }
+          } else {
+            pts.push({ t, phi: null, om: 0, x, y, vx, vy, v: Math.hypot(vx, vy), T: 0, detached: true, Ek: 0.5 * p.m * (vx * vx + vy * vy), Ep: p.m * G * (y + p.R) });
+            const nxt = rk4([x, y, vx, vy], dt, s => [s[2], s[3], 0, -G]);
+            x = nxt[0]; y = nxt[1]; vx = nxt[2]; vy = nxt[3]; t += dt;
+            if (y < -p.R - 1.2) break;
+          }
+          if (t >= 3.2 || phi > Math.PI * 2.2) break;
+        }
+        const events = [];
+        if (tDetach !== null) events.push({ t: tDetach, label: '绳松脱轨!' });
+        const passTop = p.vBot >= (mode === 'rope' ? vCritRope : vCritRod);
+        return {
+          pts, duration: pts[pts.length - 1].t || 1, tDetach, passTop, vCritRope, vCritRod, minT, mode,
+          stateLabel: tDetach !== null ? 'T=0 脱轨斜抛' : (passTop ? (mode === 'rod' && minT < 0 ? '杆受压过顶' : '完整圆周过顶') : '未过半圆摆回'),
+          events,
+          phaseSpec: { x: pt => deg(pt.phi || 0), y: pt => pt.T, xl: '转角 φ (°)', yl: '弹力 T (N)' },
+          timeSpec: [
+            { fn: pt => pt.T, color: COL.green, label: 'T (N)' },
+            { fn: pt => pt.v, color: COL.blue, label: 'v (m/s)' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '重力势能 Ep', v: pt.Ep, c: COL.accent }
+          ],
+          metrics: [
+            { k: '绳临界 v_底', v: f2(vCritRope) + ' m/s' },
+            { k: '杆临界 v_底', v: f2(vCritRod) + ' m/s' },
+            { k: '最低弹力 T_min', v: f2(minT) + ' N', hi: minT < 0 },
+            { k: '当前结论', v: tDetach !== null ? '脱轨' : (passTop ? '过顶' : '折返') }
+          ],
+          steps: [
+            {
+              kind: 'key', title: `① ${mode === 'rope' ? '轻绳' : '轻杆'}模型顶点临界对比`,
+              math: mode === 'rope'
+                ? `绳只拉不推：T_top ≥ 0 ⇒ v_top ≥ √(gR) = ${f2(Math.sqrt(G * p.R))} m/s\n对应 v_底 ≥ √(5gR) = ${f2(vCritRope)} m/s`
+                : `杆可拉可推：v_top ≥ 0 ⇒ v_底 ≥ √(4gR) = ${f2(vCritRod)} m/s\n当 v_top < √(gR) 时杆提供向上支持力（图中紫色箭头）`,
+              desc: '这是高考圆周运动最经典的绳杆临界对比，切换上方模式直接看差异！'
+            },
+            {
+              kind: 'res', title: '② 当前参数结果', tJump: tDetach ?? undefined,
+              math: tDetach !== null
+                ? `在 t = ${f2(tDetach)} s 时拉力归零，小球脱轨转为斜抛运动！`
+                : `最小弹力 T_min = ${f2(minT)} N（${minT < 0 ? '杆受压产生支持力' : '始终受拉力'}）。`
+            }
+          ]
+        };
+      }
+    },
+
+    bfield: {
+      name: '有界磁场几何',
+      dragTip: '拖拽入口速度箭头改变入射角与速率，实时看圆心 O 移动！',
+      legend: [
+        { c: COL.accent, l: '粒子轨迹' },
+        { c: COL.blue, l: '速度 v' },
+        { c: COL.green, l: '洛伦兹力 F_B' },
+        { c: COL.purple, l: '圆心 O / 半径 R' }
+      ],
+      presets: [
+        { name: '穿出右边界', vals: { qm: 1.0, B: 0.8, d: 3.0, v0: 3.5, angle: 15 } },
+        { name: '恰与右界相切', vals: { qm: 1.0, B: 1.0, d: 3.0, v0: 3.0, angle: 0 } },
+        { name: '左边界原路反弹', vals: { qm: 1.0, B: 1.4, d: 4.0, v0: 2.6, angle: -25 } }
+      ],
+      params: [
+        { id: 'qm', label: '比荷 q/m（负=负电）', min: -3, max: 3, step: 0.2, def: 1.0, unit: 'C/kg' },
+        { id: 'B', label: '磁场 B（+=向里×）', min: -2.0, max: 2.0, step: 0.1, def: 0.8, unit: 'T' },
+        { id: 'd', label: '磁场条带宽度 d', min: 1.5, max: 7.0, step: 0.2, def: 3.2, unit: 'm' },
+        { id: 'v0', label: '入射速率 v₀', min: 1.0, max: 6.5, step: 0.1, def: 3.2, unit: 'm/s' },
+        { id: 'angle', label: '入射角 θ', min: -65, max: 65, step: 1, def: 10, unit: '°' }
+      ],
+      simulate(p) {
+        const dt = 0.01, th0 = rad(p.angle);
+        let st = [-1.2, 0, p.v0 * Math.cos(th0), p.v0 * Math.sin(th0)];
+        let t = 0, entered = false, exited = false, tIn = null, tOut = null, exitSide = '磁场内';
+        let entryPt = null, exitPt = null, maxXInB = 0;
+        const pts = [];
+        for (let i = 0; i < 850; i++) {
+          const [x, y, vx, vy] = st;
+          const inside = x >= 0 && x <= p.d;
+          if (!entered && inside) { entered = true; tIn = t; entryPt = { x, y, vx, vy }; }
+          if (inside && x > maxXInB) maxXInB = x;
+          if (entered && !exited && !inside && i > 2) {
+            exited = true; tOut = t; exitPt = { x, y, vx, vy };
+            exitSide = x > p.d ? '右边界穿出' : (Math.abs(maxXInB - p.d) < 0.08 ? '恰与右界相切返回' : '左边界返回');
+          }
+          const fbx = inside ? p.qm * (-vy * p.B) : 0;
+          const fby = inside ? p.qm * (vx * p.B) : 0;
+          pts.push({ t, x, y, vx, vy, fbx, fby, inside, spd: Math.hypot(vx, vy) });
+          if (exited && t > tOut + 0.55) break;
+          if (x > p.d + 2.5 || x < -3.0 || Math.abs(y) > 7.5 || t > 8.5) break;
+          st = rk4(st, dt, s => {
+            const inB = s[0] >= 0 && s[0] <= p.d;
+            return [s[2], s[3], inB ? p.qm * (-s[3] * p.B) : 0, inB ? p.qm * (s[2] * p.B) : 0];
+          });
+          t += dt;
+        }
+        // Analytical circle center from entry point (0, y_in)
+        const qb = Math.abs(p.qm * p.B);
+        const R = qb > 1e-4 ? p.v0 / qb : Infinity;
+        const Tcyc = qb > 1e-4 ? 2 * Math.PI / qb : Infinity;
+        let center = null, alpha = 0, tInField = 0;
+        if (entryPt && qb > 1e-4) {
+          const sgn = p.qm * p.B >= 0 ? 1 : -1; // +1 curves up (+y) for vx>0
+          const nx = -sgn * Math.sin(th0), ny = sgn * Math.cos(th0);
+          center = { x: entryPt.x + R * nx, y: entryPt.y + R * ny };
+          if (exitPt) {
+            const a1 = Math.atan2(entryPt.y - center.y, entryPt.x - center.x);
+            const a2 = Math.atan2(exitPt.y - center.y, exitPt.x - center.x);
+            let da = (a2 - a1) * sgn;
+            while (da < 0) da += Math.PI * 2;
+            while (da > Math.PI * 2) da -= Math.PI * 2;
+            alpha = da;
+            tInField = (alpha / (Math.PI * 2)) * Tcyc;
+          }
+        }
+        const events = [];
+        if (tIn !== null) events.push({ t: tIn, label: '入界' });
+        if (tOut !== null) events.push({ t: tOut, label: '出界' });
+        return {
+          pts, duration: pts[pts.length - 1].t || 1, R, Tcyc, center, entryPt, exitPt, alpha, tInField, exitSide,
+          stateLabel: exitSide, events,
+          phaseSpec: { x: pt => pt.x, y: pt => pt.y, xl: 'x (m)', yl: 'y (m)' },
+          timeSpec: [
+            { fn: pt => pt.y, color: COL.accent, label: 'y (m)' },
+            { fn: pt => pt.vx, color: COL.blue, label: 'vₓ (m/s)' }
+          ],
+          energyFn: pt => [
+            { l: '动能 Ek/m', v: 0.5 * pt.spd * pt.spd, c: COL.blue },
+            { l: '洛伦兹力做功', v: 0, c: COL.green }
+          ],
+          metrics: [
+            { k: '回旋半径 R', v: f2(R) + ' m', hi: true },
+            { k: '回旋周期 T', v: f2(Tcyc) + ' s' },
+            { k: '偏转角 α', v: exitPt ? f1(deg(alpha)) + '°' : '—', hi: true },
+            { k: '场内时间 t', v: exitPt ? f2(tInField) + ' s' : '—' },
+            { k: '出射边界', v: exitSide }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 找圆心、定半径（画布紫虚线）',
+              math: `R = mv / (|q|B) = ${f2(R)} m\nT = 2πm / (|q|B) = ${f2(Tcyc)} s`,
+              desc: '方法：过入射点作速度垂线，圆心 O 必在垂线上（且垂直于出射速度）。'
+            },
+            {
+              title: '② 边界临界：能否穿出右边界？',
+              math: `临界相切条件：R(1 ${p.qm * p.B >= 0 ? '−' : '+'} sinθ) = d\n当前 d = ${f2(p.d)} m ⇒ ${exitSide}`,
+              desc: '把滑块 v₀ 调到恰好让圆弧贴着右边界 x=d，就是考试常问的临界速度！'
+            },
+            {
+              kind: 'res', title: '③ 偏转角与场内飞行时间', tJump: tOut ?? undefined,
+              math: exitPt ? `偏转角 α = ${f1(deg(alpha))}°\nt = (α / 360°)·T = ${f2(tInField)} s` : '粒子尚未出界，可适当调大 v₀ 或减小磁场 B。',
+              desc: '洛伦兹力始终垂直速度，永不做功，速率全程恒定。'
+            }
+          ]
+        };
+      }
+    },
+
+    collision: {
+      name: '一维碰撞',
+      dragTip: '可一键切换实验室参考系 / 质心参考系',
+      hasMode: true,
+      modes: [
+        { id: 'lab', label: '实验室系' },
+        { id: 'cm', label: '质心系（CM）' }
+      ],
+      legend: [
+        { c: COL.accent, l: '滑块 1' },
+        { c: COL.blue, l: '滑块 2' },
+        { c: COL.ochre, l: '质心 CM ★' }
+      ],
+      presets: [
+        { name: '弹性碰撞', vals: { m1: 2, v1: 6, m2: 4, v2: 0, e: 1, mode: 'lab' } },
+        { name: '完全非弹性粘合', vals: { m1: 2, v1: 6, m2: 2, v2: -2, e: 0, mode: 'lab' } },
+        { name: '等质量交换速度', vals: { m1: 2, v1: 5, m2: 2, v2: 0, e: 1, mode: 'lab' } }
+      ],
+      params: [
+        { id: 'm1', label: '质量 m₁', min: 0.5, max: 10, step: 0.5, def: 2, unit: 'kg' },
+        { id: 'v1', label: '初速 v₁₀', min: -6, max: 10, step: 0.5, def: 6, unit: 'm/s' },
+        { id: 'm2', label: '质量 m₂', min: 0.5, max: 10, step: 0.5, def: 4, unit: 'kg' },
+        { id: 'v2', label: '初速 v₂₀', min: -6, max: 6, step: 0.5, def: 0, unit: 'm/s' },
+        { id: 'e', label: '恢复系数 e（1=弹性,0=粘合）', min: 0, max: 1, step: 0.05, def: 1, unit: '' }
+      ],
+      simulate(p) {
+        const mode = p.mode || 'lab';
+        const x10 = -3.0, x20 = 1.6, r1 = 0.42 + 0.04 * p.m1, r2 = 0.42 + 0.04 * p.m2;
+        const gap = (x20 - r2) - (x10 + r1), rel = p.v1 - p.v2;
+        const hit = rel > 1e-4;
+        const tCol = hit ? gap / rel : Infinity;
+        const P = p.m1 * p.v1 + p.m2 * p.v2;
+        const vcm = P / (p.m1 + p.m2);
+        const u1 = hit ? (P - p.m2 * p.e * rel) / (p.m1 + p.m2) : p.v1;
+        const u2 = hit ? (P + p.m1 * p.e * rel) / (p.m1 + p.m2) : p.v2;
+        const E0 = 0.5 * p.m1 * p.v1 ** 2 + 0.5 * p.m2 * p.v2 ** 2;
+        const E1 = 0.5 * p.m1 * u1 ** 2 + 0.5 * p.m2 * u2 ** 2;
+        const Q = Math.max(0, E0 - E1), lossPct = E0 > 1e-6 ? Q / E0 * 100 : 0;
+        const dur = hit ? clamp(tCol + 1.8, 2.4, 5.5) : 3.5;
+        const pts = [];
+        for (let t = 0; t <= dur; t += 0.015) {
+          let x1, x2, v1, v2;
+          if (!hit || t < tCol) { x1 = x10 + p.v1 * t; x2 = x20 + p.v2 * t; v1 = p.v1; v2 = p.v2; }
+          else { x1 = x10 + p.v1 * tCol + u1 * (t - tCol); x2 = x20 + p.v2 * tCol + u2 * (t - tCol); v1 = u1; v2 = u2; }
+          const xcm = (p.m1 * x1 + p.m2 * x2) / (p.m1 + p.m2);
+          const off = mode === 'cm' ? xcm : 0;
+          const voff = mode === 'cm' ? vcm : 0;
+          const Ek = 0.5 * p.m1 * v1 * v1 + 0.5 * p.m2 * v2 * v2;
+          pts.push({ t, x1: x1 - off, x2: x2 - off, xcm: xcm - off, v1: v1 - voff, v2: v2 - voff, collided: hit && t >= tCol, Ek, Q: hit && t >= tCol ? Q : 0 });
+        }
+        return {
+          pts, duration: dur, tCol, r1, r2, hit, u1, u2, vcm, P, E0, E1, Q, lossPct, mode,
+          stateLabel: !hit ? '追不上' : p.e === 1 ? '弹性碰撞' : p.e === 0 ? '完全非弹性' : '非弹性碰撞',
+          events: hit ? [{ t: tCol, label: '碰撞' }] : [],
+          phaseSpec: { x: pt => pt.v1, y: pt => pt.v2, xl: 'v₁ (m/s)', yl: 'v₂ (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.v1, color: COL.accent, label: 'v₁' },
+            { fn: pt => pt.v2, color: COL.blue, label: 'v₂' }
+          ],
+          energyFn: pt => [
+            { l: '总动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '动能损失 ΔE', v: pt.Q, c: COL.ochre }
+          ],
+          metrics: [
+            { k: '总动量 p', v: f2(P) + ' N·s' },
+            { k: '质心速度 v_cm', v: f2(vcm) + ' m/s' },
+            { k: '碰后 v₁\'', v: f2(u1) + ' m/s', hi: true },
+            { k: '碰后 v₂\'', v: f2(u2) + ' m/s', hi: true },
+            { k: '能量损失', v: f1(lossPct) + '%' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 动量守恒 + 恢复系数定义',
+              math: `m₁v₁₀ + m₂v₂₀ = ${f2(P)} kg·m/s\ne = (v₂' − v₁') / (v₁₀ − v₂₀) = ${f2(p.e)}`,
+              desc: '在质心系里看，碰撞只是两球速度各自反向并乘以 e，直观到一眼看穿！'
+            },
+            {
+              kind: 'res', title: '② 碰后速度与能量损失', tJump: hit ? tCol : undefined,
+              math: hit ? `v₁' = ${f2(u1)} m/s,   v₂' = ${f2(u2)} m/s\nΔE = ½μ_red(1−e²)(v₁₀−v₂₀)² = ${f2(Q)} J (${f1(lossPct)}%)` : '当前 v₁₀ ≤ v₂₀，不会发生碰撞。'
+            }
+          ]
+        };
+      }
+    }
+  };
+
+  // --- Persistence & State ---
+  const STORE_KEY = 'physics_lab_v2';
+  const defState = {
+    model: 'projectile',
+    params: {},
+    savedCards: [
+      { id: 'ex1', title: '传送带·先加速后匀速', model: 'conveyor', params: { angle: 0, vb: 4, v0: 0, mu: 0.2, L: 8, m: 2 } },
+      { id: 'ex2', title: '有界磁场·恰与右界相切', model: 'bfield', params: { qm: 1, B: 1, d: 3, v0: 3, angle: 0 } },
+      { id: 'ex3', title: '竖直轻绳·中途脱轨', model: 'loop', params: { R: 1.5, m: 1, vBot: 7.2, mode: 'rope' } }
+    ]
+  };
+  for (const [k, m] of Object.entries(MODELS)) {
+    defState.params[k] = {};
+    m.params.forEach(p => defState.params[k][p.id] = p.def);
+    if (m.modes) defState.params[k].mode = m.modes[0].id;
+  }
+
+  let state = structuredClone(defState);
+  let sim = null, simT = 0, playing = true, speed = 1, lastTs = 0;
+  let plotMode = 'time', dragCtx = null, hoverHandle = null, saveTimer = null;
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), chart = $('chart');
+
+  async function boot() {
+    try {
+      let raw = null;
+      if (window.IFApp?.load) {
+        raw = await window.IFApp.load();
+        $('askAgentBtn').style.display = 'inline-flex';
+      } else {
+        const s = localStorage.getItem(STORE_KEY);
+        raw = s ? JSON.parse(s) : null;
+      }
+      if (raw && typeof raw === 'object') {
+        if (raw.model && MODELS[raw.model]) state.model = raw.model;
+        if (raw.params) for (const k of Object.keys(MODELS)) if (raw.params[k]) state.params[k] = { ...state.params[k], ...raw.params[k] };
+        if (Array.isArray(raw.savedCards)) state.savedCards = raw.savedCards;
+      }
+    } catch (_) {}
+    renderAll();
+    requestAnimationFrame(tick);
+  }
+
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        if (window.IFApp?.save) await window.IFApp.save(state);
+        else localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        $('saveDot').textContent = '已保存';
+        setTimeout(() => { if ($('saveDot').textContent === '已保存') $('saveDot').textContent = ''; }, 1500);
+      } catch (_) {}
+    }, 220);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // --- UI Renderers ---
+  function renderModelBar() {
+    const bar = $('modelBar');
+    bar.innerHTML = '';
+    GROUPS.forEach((g, gi) => {
+      if (gi > 0) { const sep = document.createElement('div'); sep.className = 'cat-sep'; bar.appendChild(sep); }
+      const lbl = document.createElement('span'); lbl.className = 'cat-lbl'; lbl.textContent = g.label; bar.appendChild(lbl);
+      g.ids.forEach(id => {
+        const b = document.createElement('button');
+        b.className = 'm-pill' + (state.model === id ? ' active' : '');
+        b.textContent = MODELS[id].name;
+        b.onclick = () => {
+          state.model = id; simT = 0; playing = true; $('playBtn').textContent = '暂停';
+          renderAll(); persist();
+        };
+        bar.appendChild(b);
+      });
+    });
+  }
+
+  function renderSide() {
+    const m = MODELS[state.model];
+    const pvals = state.params[state.model];
+    $('dragTip').textContent = m.dragTip || '';
+    $('legendBar').innerHTML = m.legend.map(it => `<span><i style="background:${it.c}"></i>${it.l}</span>`).join('');
+
+    // Presets
+    const pc = $('presetChips');
+    pc.innerHTML = '';
+    (m.presets || []).forEach(pr => {
+      const b = document.createElement('button');
+      b.className = 'preset-chip';
+      b.textContent = pr.name;
+      b.onclick = () => {
+        Object.assign(state.params[state.model], pr.vals);
+        simT = 0; playing = true; $('playBtn').textContent = '暂停';
+        renderSide(); recompute(true); persist();
+      };
+      pc.appendChild(b);
+    });
+
+    // Modes
+    const ma = $('modeArea');
+    ma.innerHTML = '';
+    if (m.hasMode && m.modes) {
+      const row = document.createElement('div'); row.className = 'mode-row';
+      m.modes.forEach(md => {
+        const b = document.createElement('button');
+        b.className = 'mode-btn' + (pvals.mode === md.id ? ' active' : '');
+        b.textContent = md.label;
+        b.onclick = () => {
+          pvals.mode = md.id; simT = 0; renderSide(); recompute(true); persist();
+        };
+        row.appendChild(b);
+      });
+      ma.appendChild(row);
+    }
+
+    // Sliders + numeric inputs
+    const pl = $('paramList');
+    pl.innerHTML = '';
+    m.params.forEach(pd => {
+      const row = document.createElement('div'); row.className = 'param-row';
+      const head = document.createElement('div'); head.className = 'param-head';
+      const lbl = document.createElement('label'); lbl.textContent = pd.label;
+      const nw = document.createElement('div'); nw.className = 'num-wrap';
+      const num = document.createElement('input');
+      num.type = 'number'; num.className = 'num-input';
+      num.min = pd.min; num.max = pd.max; num.step = pd.step; num.value = pvals[pd.id];
+      const u = document.createElement('span'); u.className = 'unit'; u.textContent = pd.unit;
+      nw.append(num, u);
+      head.append(lbl, nw);
+
+      const sl = document.createElement('input');
+      sl.type = 'range'; sl.min = pd.min; sl.max = pd.max; sl.step = pd.step; sl.value = pvals[pd.id];
+
+      const applyVal = v => {
+        if (isNaN(v)) return;
+        v = clamp(v, pd.min, pd.max);
+        pvals[pd.id] = v; sl.value = v; num.value = v;
+        recompute(false); persist();
+      };
+      sl.oninput = () => applyVal(parseFloat(sl.value));
+      num.onchange = () => applyVal(parseFloat(num.value));
+      row.append(head, sl);
+      pl.appendChild(row);
+    });
+
+    // Saved cards
+    const sEl = $('savedList');
+    sEl.innerHTML = '';
+    if (!state.savedCards.length) {
+      sEl.innerHTML = '<div class="hint-foot">暂无题卡，调好参数后点上方「存为题卡」即可保存。</div>';
+    } else {
+      state.savedCards.forEach(c => {
+        const it = document.createElement('div'); it.className = 'saved-item';
+        it.innerHTML = `<div><div class="t">${esc(c.title)}</div><div class="m">${MODELS[c.model]?.name || c.model}</div></div>`;
+        const del = document.createElement('button'); del.className = 'x-btn'; del.textContent = '×';
+        del.onclick = e => {
+          e.stopPropagation();
+          state.savedCards = state.savedCards.filter(x => x.id !== c.id);
+          renderSide(); persist();
+        };
+        it.onclick = () => {
+          state.model = c.model;
+          state.params[c.model] = { ...state.params[c.model], ...c.params };
+          simT = 0; playing = true; $('playBtn').textContent = '暂停';
+          renderAll(); persist();
+        };
+        it.appendChild(del); sEl.appendChild(it);
+      });
+    }
+  }
+
+  function recompute(resetT = true) {
+    const m = MODELS[state.model], p = state.params[state.model];
+    sim = m.simulate(p);
+    if (resetT) simT = 0; else simT = clamp(simT, 0, sim.duration);
+
+    const sc = $('stateChip');
+    if (sim.stateLabel) { sc.style.display = 'inline-block'; sc.textContent = sim.stateLabel; }
+    else sc.style.display = 'none';
+
+    $('metrics').innerHTML = sim.metrics.map(it =>
+      `<div class="metric${it.hi ? ' hi' : ''}"><div class="k">${it.k}</div><div class="v">${it.v}</div></div>`
+    ).join('');
+
+    // Event dots along timeline
+    const em = $('eventMarks');
+    em.innerHTML = '';
+    (sim.events || []).forEach(ev => {
+      const pct = clamp(ev.t / Math.max(1e-5, sim.duration) * 100, 4, 96);
+      const b = document.createElement('button');
+      b.className = 'ev-dot';
+      b.style.left = pct + '%';
+      b.textContent = ev.label;
+      b.title = `跳到 t=${ev.t.toFixed(2)}s`;
+      b.onclick = () => { playing = false; $('playBtn').textContent = '播放'; simT = ev.t; drawAll(); };
+      em.appendChild(b);
+    });
+
+    // Dynamic derivation steps
+    const sl = $('stepsList');
+    sl.innerHTML = '';
+    (sim.steps || []).forEach(st => {
+      const d = document.createElement('div');
+      d.className = 'step-card ' + (st.kind || '');
+      const jumpHtml = (typeof st.tJump === 'number' && isFinite(st.tJump))
+        ? `<button class="jump-link" data-t="${st.tJump}">跳到 ${st.tJump.toFixed(2)}s</button>` : '';
+      d.innerHTML = `<div class="step-title"><span>${esc(st.title)}</span>${jumpHtml}</div>`
+        + `<div class="step-math">${esc(st.math).replace(/\n/g, '<br/>')}</div>`
+        + (st.desc ? `<div class="step-desc">${esc(st.desc)}</div>` : '');
+      const jb = d.querySelector('.jump-link');
+      if (jb) jb.onclick = () => { playing = false; $('playBtn').textContent = '播放'; simT = parseFloat(jb.dataset.t); drawAll(); };
+      sl.appendChild(d);
+    });
+
+    drawAll();
+  }
+
+  function renderAll() { renderModelBar(); renderSide(); recompute(false); }
+
+  // --- HiDPI Canvas Helpers ---
+  function prepCanvas(cv) {
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(120, Math.round(r.width)), h = Math.max(100, Math.round(r.height));
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function drawDraftGrid(ctx, w, h, minor = 22, major = 88) {
+    ctx.save();
+    ctx.fillStyle = '#FCFAF6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = COL.gridMinor; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < w; x += minor) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); }
+    for (let y = 0; y < h; y += minor) { ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); }
+    ctx.stroke();
+    ctx.strokeStyle = COL.gridMajor; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < w; x += major) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); }
+    for (let y = 0; y < h; y += major) { ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPill(ctx, text, x, y, color, bg = 'rgba(255,255,255,0.92)') {
+    ctx.save();
+    ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+    const tw = ctx.measureText(text).width;
+    const pw = tw + 9, ph = 17;
+    const rx = x - pw / 2, ry = y - ph / 2;
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    roundRect(ctx, rx, ry, pw, ph, 4);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function arrow(ctx, x1, y1, dx, dy, color, label, opts = {}) {
+    const len = Math.hypot(dx, dy);
+    if (len < 4) return;
+    const x2 = x1 + dx, y2 = y1 + dy, a = Math.atan2(dy, dx);
+    ctx.save();
+    if (opts.dash) ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = opts.lw || 2.1;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.setLineDash([]);
+    const hd = Math.min(9.5, Math.max(6, len * 0.35));
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hd * Math.cos(a - 0.38), y2 - hd * Math.sin(a - 0.38));
+    ctx.lineTo(x2 - hd * Math.cos(a + 0.38), y2 - hd * Math.sin(a + 0.38));
+    ctx.closePath();
+    ctx.fill();
+    if (label) {
+      const off = opts.labelOff ?? 14;
+      const lx = x2 + Math.cos(a) * off;
+      const ly = y2 + Math.sin(a) * off;
+      drawPill(ctx, label, lx, ly, color);
+    }
+    ctx.restore();
+  }
+
+  function drawHatchGround(ctx, x1, x2, y) {
+    ctx.save();
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+    ctx.strokeStyle = '#BFB8AA'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = x1 + 6; x < x2; x += 11) { ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 7); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDragHandle(ctx, x, y, color = COL.accent) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(1e-6, raw))));
+    const n = raw / p;
+    return n <= 1.5 ? p : n <= 3.5 ? 2 * p : n <= 7.5 ? 5 * p : 10 * p;
+  }
+
+  // Stores active drag handles for current frame
+  let handles = [];
+
+  function drawAll() {
+    if (!sim) return;
+    $('timeChip').textContent = `t = ${simT.toFixed(2)} s`;
+    $('scrubber').value = Math.round((simT / Math.max(1e-5, sim.duration)) * 1000);
+    const { ctx, w, h } = prepCanvas(stage);
+    drawDraftGrid(ctx, w, h);
+    handles = [];
+    const optVec = $('optVec').checked, optDecomp = $('optDecomp').checked, optStrobe = $('optStrobe').checked;
+    const p = state.params[state.model];
+    const cur = getPt(sim.pts, simT);
+
+    if (state.model === 'projectile') drawProjectile(ctx, w, h, p, cur, optVec, optDecomp, optStrobe);
+    else if (state.model === 'incline') drawIncline(ctx, w, h, p, cur, optVec, optDecomp, optStrobe);
+    else if (state.model === 'conveyor') drawConveyor(ctx, w, h, p, cur, optVec, optDecomp, optStrobe);
+    else if (state.model === 'plank') drawPlank(ctx, w, h, p, cur, optVec);
+    else if (state.model === 'spring') drawSpring(ctx, w, h, p, cur, optVec, optStrobe);
+    else if (state.model === 'pendulum') drawPendulum(ctx, w, h, p, cur, optVec, optDecomp, optStrobe);
+    else if (state.model === 'loop') drawLoop(ctx, w, h, p, cur, optVec, optDecomp);
+    else if (state.model === 'bfield') drawBField(ctx, w, h, p, cur, optVec, optDecomp);
+    else if (state.model === 'collision') drawCollision(ctx, w, h, p, cur, optVec, optStrobe);
+
+    drawPlot();
+  }
+
+  // 1. Projectile
+  function drawProjectile(ctx, w, h, p, cur, optVec, optDecomp, optStrobe) {
+    const padL = 52, padR = 32, padT = 48, padB = 40;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const maxX = Math.max(8, sim.idealRange * 1.15);
+    const maxY = Math.max(6, sim.idealMaxH * 1.28);
+    const s = Math.min(pw / maxX, ph / maxY);
+    const ox = padL, oy = h - padB;
+    const X = x => ox + x * s, Y = y => oy - y * s;
+
+    drawHatchGround(ctx, ox - 14, w - padR + 10, oy);
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox, padT); ctx.stroke();
+
+    // Scale rulers
+    ctx.fillStyle = COL.ink3; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    const xs = niceStep(maxX / 5);
+    for (let v = 0; v <= maxX; v += xs) {
+      if (X(v) > w - padR) break;
+      ctx.beginPath(); ctx.moveTo(X(v), oy); ctx.lineTo(X(v), oy + 4); ctx.stroke();
+      ctx.fillText(v.toFixed(0) + 'm', X(v) - 8, oy + 17);
+    }
+    const ys = niceStep(maxY / 4);
+    for (let v = ys; v <= maxY; v += ys) {
+      if (Y(v) < padT) break;
+      ctx.fillText(v.toFixed(0) + 'm', ox - 34, Y(v) + 4);
+    }
+
+    // Ideal curve dashed when drag > 0
+    if (p.k > 0) {
+      ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = COL.ghost; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      sim.idealPts.forEach((pt, i) => i ? ctx.lineTo(X(pt.x), Y(pt.y)) : ctx.moveTo(X(pt.x), Y(pt.y)));
+      ctx.stroke(); ctx.restore();
+    }
+
+    // Faint preview + active path
+    ctx.strokeStyle = COL.accentFade; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    sim.pts.forEach((pt, i) => i ? ctx.lineTo(X(pt.x), Y(pt.y)) : ctx.moveTo(X(pt.x), Y(pt.y)));
+    ctx.stroke();
+    ctx.strokeStyle = COL.accent; ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    for (const pt of sim.pts) {
+      if (pt.t > simT) break;
+      pt === sim.pts[0] ? ctx.moveTo(X(pt.x), Y(pt.y)) : ctx.lineTo(X(pt.x), Y(pt.y));
+    }
+    ctx.lineTo(X(cur.x), Y(cur.y));
+    ctx.stroke();
+
+    // Strobe dots every 0.25s
+    if (optStrobe) {
+      for (let ts = 0; ts < sim.duration; ts += 0.25) {
+        const sp = getPt(sim.pts, ts);
+        ctx.fillStyle = ts <= simT ? 'rgba(194,75,36,0.55)' : 'rgba(150,145,136,0.35)';
+        ctx.beginPath(); ctx.arc(X(sp.x), Y(sp.y), 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Platform
+    if (p.h0 > 0) {
+      ctx.fillStyle = COL.wood; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.4;
+      ctx.fillRect(ox - 16, Y(p.h0), 16, oy - Y(p.h0));
+      ctx.strokeRect(ox - 16, Y(p.h0), 16, oy - Y(p.h0));
+    }
+
+    // Launch drag handle for (v0, angle)
+    const vs = 3.2;
+    const lx = X(0), ly = Y(p.h0);
+    const tipX = lx + sim.vx0 * vs, tipY = ly - sim.vy0 * vs;
+    if (simT < 0.05) {
+      arrow(ctx, lx, ly, sim.vx0 * vs, -sim.vy0 * vs, 'rgba(14,107,168,0.45)', null, { dash: true, lw: 1.5 });
+      drawDragHandle(ctx, tipX, tipY, COL.blue);
+    }
+    handles.push({
+      x: tipX, y: tipY, r: 16,
+      onDrag: (mx, my) => {
+        const vx = (mx - lx) / vs, vy = (ly - my) / vs;
+        const nv = clamp(Math.hypot(vx, vy), 2, 35);
+        const na = clamp(deg(Math.atan2(vy, Math.max(0.1, vx))), 0, 85);
+        state.params.projectile.v0 = Math.round(nv * 2) / 2;
+        state.params.projectile.angle = Math.round(na);
+        renderSide(); recompute(false); persist();
+      }
+    });
+    handles.push({
+      x: lx, y: ly, r: 14,
+      onDrag: (_mx, my) => {
+        const nh = clamp((oy - my) / s, 0, 25);
+        state.params.projectile.h0 = Math.round(nh * 2) / 2;
+        renderSide(); recompute(false); persist();
+      }
+    });
+
+    // Ball
+    const bx = X(cur.x), by = Y(cur.y);
+    const gr = ctx.createRadialGradient(bx - 2, by - 2, 1, bx, by, 8);
+    gr.addColorStop(0, '#E07550'); gr.addColorStop(1, COL.accent);
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+    if (optVec) {
+      if (optDecomp) {
+        ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(14,107,168,0.45)';
+        ctx.strokeRect(bx, by - cur.vy * vs, cur.vx * vs, cur.vy * vs); ctx.restore();
+        arrow(ctx, bx, by, cur.vx * vs, 0, 'rgba(14,107,168,0.7)', `vₓ`, { lw: 1.4, labelOff: 12 });
+        if (Math.abs(cur.vy) > 0.6) arrow(ctx, bx, by, 0, -cur.vy * vs, 'rgba(14,107,168,0.7)', `vᵧ`, { lw: 1.4, labelOff: 12 });
+      }
+      arrow(ctx, bx, by, cur.vx * vs, -cur.vy * vs, COL.blue, `v=${f1(Math.hypot(cur.vx, cur.vy))}`);
+      arrow(ctx, bx, by, cur.ax * 3.0, -cur.ay * 3.0, COL.ochre, p.k > 0 ? 'a(含阻)' : 'g');
+    }
+
+    // Apex marker
+    if (p.angle > 0 && sim.tApex > 0.05) {
+      const ap = getPt(sim.pts, sim.tApex);
+      ctx.fillStyle = COL.ochre; ctx.beginPath(); ctx.arc(X(ap.x), Y(ap.y), 3.5, 0, Math.PI * 2); ctx.fill();
+      drawPill(ctx, `H=${f1(sim.maxH)}m`, X(ap.x), Y(ap.y) - 18, COL.ochre);
+    }
+  }
+
+  // 2. Incline with orthogonal decomposition rectangle
+  function drawIncline(ctx, w, h, p, cur, optVec, optDecomp, optStrobe) {
+    const th = rad(p.angle), cos = Math.cos(th), sin = Math.sin(th);
+    const Lpx = Math.min(w * 0.72, (h - 90) / Math.max(0.28, sin), 480);
+    const ox = (w - Lpx * cos) / 2, oy = h - 46;
+    const tx = ox + Lpx * cos, ty = oy - Lpx * sin;
+
+    drawHatchGround(ctx, 24, w - 24, oy);
+    // Wedge with subtle gradient
+    const wg = ctx.createLinearGradient(ox, oy, tx, ty);
+    wg.addColorStop(0, '#F1ECE2'); wg.addColorStop(1, '#E5DFD2');
+    ctx.fillStyle = wg; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, oy); ctx.lineTo(tx, ty); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Angle arc
+    ctx.strokeStyle = COL.ink2; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(ox, oy, 40, -th, 0); ctx.stroke();
+    drawPill(ctx, `${p.angle}°`, ox + 56, oy - 14, COL.ink2);
+
+    // Ruler ticks along slope
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1;
+    for (let sm = 0; sm <= 10; sm += 2) {
+      const rx = ox + (sm / 10) * Lpx * cos, ry = oy - (sm / 10) * Lpx * sin;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 6 * sin, ry + 6 * cos); ctx.stroke();
+    }
+
+    // Strobe marks
+    if (optStrobe) {
+      for (let ts = 0; ts < sim.duration; ts += 0.35) {
+        const sp = getPt(sim.pts, ts);
+        const sx = ox + (sp.s / 10) * Lpx * cos, sy = oy - (sp.s / 10) * Lpx * sin;
+        ctx.fillStyle = 'rgba(194,75,36,0.32)';
+        ctx.beginPath(); ctx.arc(sx - 15 * sin, sy - 15 * cos, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const frac = cur.s / 10;
+    const bx = ox + frac * Lpx * cos, by = oy - frac * Lpx * sin;
+    const bw = 48, bh = 32;
+    const cx = bx - (bh / 2) * sin, cy = by - (bh / 2) * cos;
+
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-th);
+    ctx.shadowColor = 'rgba(0,0,0,0.08)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2;
+    roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 4); ctx.fill(); ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = COL.ink; ctx.font = '700 12px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${p.m}kg`, 0, 0);
+    ctx.restore();
+
+    // Drag block along slope
+    handles.push({
+      x: cx, y: cy, r: 28,
+      onDrag: (mx, my) => {
+        const proj = ((mx - ox) * cos + (oy - my) * sin) / Lpx;
+        state.params.incline.s0 = Math.round(clamp(proj * 10, 0.6, 9.0) * 5) / 5;
+        simT = 0; renderSide(); recompute(true); persist();
+      }
+    });
+
+    if (optVec) {
+      const mg = p.m * G;
+      const fs = Math.min(92 / Math.max(10, mg), 4.6);
+      if (optDecomp) {
+        const gxX = -cur.gx * cos * fs, gxY = cur.gx * sin * fs;
+        const gyX = cur.N * sin * fs, gyY = cur.N * cos * fs;
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(194,75,36,0.5)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + gxX, cy + gxY); ctx.lineTo(cx, cy + mg * fs); ctx.lineTo(cx + gyX, cy + gyY);
+        ctx.stroke(); ctx.restore();
+        arrow(ctx, cx, cy, gxX, gxY, 'rgba(194,75,36,0.8)', `mg sinθ`, { lw: 1.5, labelOff: 22 });
+        arrow(ctx, cx, cy, gyX, gyY, 'rgba(194,75,36,0.8)', `mg cosθ`, { lw: 1.5, labelOff: 20 });
+      }
+      arrow(ctx, cx, cy, 0, mg * fs, COL.accent, `mg=${f1(mg)}`);
+      arrow(ctx, cx, cy, -cur.N * sin * fs, -cur.N * cos * fs, COL.green, `N=${f1(cur.N)}`);
+      if (Math.abs(cur.f) > 0.25) arrow(ctx, cx, cy, cur.f * cos * fs, -cur.f * sin * fs, COL.ochre, `f=${f1(Math.abs(cur.f))}`, { labelOff: 22 });
+      if (Math.abs(p.F) > 0.25) arrow(ctx, cx, cy, p.F * cos * fs, -p.F * sin * fs, COL.purple, `F=${Math.abs(p.F)}`, { labelOff: 22 });
+      if (Math.abs(cur.v) > 0.15) arrow(ctx, cx - 22 * sin, cy - 22 * cos, cur.v * 10 * cos, -cur.v * 10 * sin, COL.blue, `v=${f1(cur.v)}`);
+    }
+  }
+
+  // 3. Conveyor belt with animated chevrons & slip trace
+  function drawConveyor(ctx, w, h, p, cur, optVec, optDecomp, optStrobe) {
+    const th = rad(p.angle), cos = Math.cos(th), sin = Math.sin(th);
+    const maxW = w - 130, maxH = h - 130;
+    const Lpx = Math.min(maxW, maxH / Math.max(0.2, sin), 560);
+    const s = Lpx / p.L;
+    const ox = (w - Lpx * cos) / 2, oy = h - 68 + Lpx * sin * 0.12;
+    const r = 18;
+
+    ctx.save();
+    ctx.translate(ox, oy); ctx.rotate(-th);
+
+    // Belt body
+    ctx.fillStyle = '#383632'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2;
+    roundRect(ctx, -r, -r, Lpx + r * 2, r * 2, r);
+    ctx.fill(); ctx.stroke();
+
+    // Animated belt chevrons
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, -r + 2, Lpx, r * 2 - 4); ctx.clip();
+    const step = 34;
+    const shift = ((cur.xb * s) % step + step) % step;
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+    for (let cx = -step + shift; cx < Lpx + step; cx += step) {
+      ctx.beginPath(); ctx.moveTo(cx - 5, -r + 6); ctx.lineTo(cx + 4, 0); ctx.lineTo(cx - 5, r - 6); ctx.stroke();
+    }
+    // Slip scratch trace on top surface of belt
+    if (cur.xRel > 0.05) {
+      const traceLen = Math.min(Lpx, cur.xRel * s);
+      const bxNow = clamp(cur.x * s, 0, Lpx);
+      const dir = p.vb >= cur.v ? 1 : -1;
+      const sx1 = clamp(bxNow + dir * 2, 0, Lpx);
+      const sx2 = clamp(bxNow + dir * traceLen, 0, Lpx);
+      ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(Math.min(sx1, sx2), -r + 3); ctx.lineTo(Math.max(sx1, sx2), -r + 3); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Rollers
+    [0, Lpx].forEach(rx => {
+      const rg = ctx.createRadialGradient(rx - 3, -3, 2, rx, 0, r - 4);
+      rg.addColorStop(0, '#F0EDE6'); rg.addColorStop(1, '#9E978B');
+      ctx.fillStyle = rg; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(rx, 0, r - 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const ang = (cur.xb * s) / (r - 4);
+      ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + Math.cos(ang) * (r - 6), Math.sin(ang) * (r - 6)); ctx.stroke();
+    });
+
+    // Length label
+    ctx.fillStyle = COL.ink2; ctx.font = '11.5px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.fillText(`传送带 L = ${p.L} m · v_b = ${p.vb} m/s`, Lpx / 2, r + 20);
+
+    // Block on top
+    const bx = clamp(cur.x * s, 0, Lpx);
+    const bw = 44, bh = 32;
+    ctx.fillStyle = cur.synced ? '#E7F3EE' : '#FFFFFF';
+    ctx.strokeStyle = cur.synced ? COL.green : COL.ink; ctx.lineWidth = 2.2;
+    roundRect(ctx, bx - bw / 2, -r - bh, bw, bh, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.font = '700 12px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${p.m}kg`, bx, -r - bh / 2);
+
+    // Vectors in belt local frame
+    if (optVec) {
+      const cy = -r - bh / 2;
+      arrow(ctx, bx, cy - 26, cur.v * 12, 0, COL.blue, `v=${f1(cur.v)}`);
+      if (Math.abs(cur.f) > 0.2) arrow(ctx, bx, -r - 2, cur.f * 9, 0, COL.ochre, cur.synced ? '静f' : `滑f=${f1(Math.abs(cur.f))}`, { labelOff: 22 });
+      arrow(ctx, bx, cy, 0, -40, COL.green, 'N');
+    }
+    ctx.restore();
+
+    // Belt direction pill
+    drawPill(ctx, `皮带 ${p.vb >= 0 ? '→' : '←'} ${Math.abs(p.vb)} m/s`, w / 2, h - 22, COL.green);
+  }
+
+  // 4. Block on Plank
+  function drawPlank(ctx, w, h, p, cur, optVec) {
+    const baseY = h * 0.65;
+    drawHatchGround(ctx, 24, w - 24, baseY);
+    const minX = Math.min(-2, ...sim.pts.map(pt => Math.min(pt.x1, pt.x2)));
+    const maxX = Math.max(8, ...sim.pts.map(pt => Math.max(pt.x1, pt.x2)));
+    const s = Math.min((w - 160) / Math.max(5, maxX - minX + 3), 58);
+    const ox = 80 - minX * s;
+
+    const plankW = Math.max(150, 4.2 * s), plankH = 24;
+    const pLeft = ox + cur.x2 * s - 28;
+    ctx.fillStyle = '#E1ECF5'; ctx.strokeStyle = COL.blue; ctx.lineWidth = 2;
+    roundRect(ctx, pLeft, baseY - plankH, plankW, plankH, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.blue; ctx.font = '600 11.5px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillText(`木板 M=${p.M}kg`, pLeft + 10, baseY - 8);
+
+    const bw = 42, bh = 32;
+    const bX = ox + cur.x1 * s;
+    ctx.fillStyle = cur.synced ? '#E7F3EE' : '#FFFFFF';
+    ctx.strokeStyle = COL.accent; ctx.lineWidth = 2.2;
+    roundRect(ctx, bX - bw / 2, baseY - plankH - bh, bw, bh, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.accent; ctx.textAlign = 'center';
+    ctx.fillText(`m=${p.m}`, bX, baseY - plankH - bh / 2 + 4);
+    ctx.textAlign = 'left';
+
+    if (optVec) {
+      arrow(ctx, bX, baseY - plankH - bh - 12, cur.v1 * 12, 0, COL.accent, `v₁=${f1(cur.v1)}`);
+      arrow(ctx, pLeft + plankW / 2, baseY + 18, cur.v2 * 12, 0, COL.blue, `v₂=${f1(cur.v2)}`);
+      if (!cur.synced) {
+        arrow(ctx, bX, baseY - plankH - 3, cur.f1 * 7, 0, COL.ochre, `f₁`);
+        arrow(ctx, pLeft + plankW * 0.65, baseY - plankH + 5, -cur.f1 * 7, 0, COL.ochre, `f₁'`);
+      }
+    }
+    drawPill(ctx, `相对滑动 Δx = ${f2(cur.xRel)} m`, w / 2, h - 24, COL.ochre);
+  }
+
+  // 5. Spring-Mass with shaded coil helix
+  function drawSpring(ctx, w, h, p, cur, optVec, optStrobe) {
+    const cy = h * 0.52, wallX = 52, eqX = w * 0.56;
+    const scale = Math.min((w * 0.34) / Math.max(1.2, sim.A), 96);
+    const mx = eqX + cur.x * scale;
+    const bw = 58, bh = 58;
+
+    drawHatchGround(ctx, wallX, w - 30, cy + bh / 2);
+    // Wall hatched
+    ctx.fillStyle = COL.wood; ctx.fillRect(wallX - 18, cy - 72, 18, 128);
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(wallX, cy - 72); ctx.lineTo(wallX, cy + 56); ctx.stroke();
+
+    // Equilibrium dashed line
+    ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = COL.green; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(eqX, cy - 86); ctx.lineTo(eqX, cy + bh / 2 + 10); ctx.stroke(); ctx.restore();
+    drawPill(ctx, '平衡位置 x=0', eqX, cy - 96, COL.green);
+
+    if (optStrobe) {
+      for (let ts = 0; ts < Math.min(simT, 2.5); ts += 0.18) {
+        const sp = getPt(sim.pts, ts);
+        ctx.fillStyle = 'rgba(194,75,36,0.22)';
+        ctx.beginPath(); ctx.arc(eqX + sp.x * scale, cy, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Metallic smooth sine-wave coil spring
+    const endX = mx - bw / 2;
+    const span = Math.max(28, endX - wallX - 18);
+    ctx.strokeStyle = '#6E685E'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(wallX, cy); ctx.lineTo(wallX + 9, cy);
+    const coils = 10, segs = 90;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const sx = wallX + 9 + u * span;
+      const sy = cy + Math.sin(u * coils * Math.PI * 2) * 14;
+      ctx.lineTo(sx, sy);
+    }
+    ctx.lineTo(endX, cy);
+    ctx.stroke();
+
+    // Block
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.2;
+    roundRect(ctx, mx - bw / 2, cy - bh / 2, bw, bh, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.font = '700 13px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${p.m} kg`, mx, cy);
+    ctx.textAlign = 'left';
+
+    handles.push({
+      x: mx, y: cy, r: 34,
+      onDrag: (px) => {
+        state.params.spring.x0 = Math.round(clamp((px - eqX) / scale, -2.5, 2.5) * 10) / 10;
+        simT = 0; renderSide(); recompute(true); persist();
+      }
+    });
+
+    if (optVec) {
+      arrow(ctx, mx, cy - 46, cur.v * 13, 0, COL.blue, `v=${f1(cur.v)}`);
+      arrow(ctx, mx, cy + 52, cur.F * 1.35, 0, COL.accent, `F=${f1(cur.F)}`);
+    }
+  }
+
+  // 6. Pendulum with protractor & radial/tangential decomposition
+  function drawPendulum(ctx, w, h, p, cur, optVec, optDecomp, optStrobe) {
+    const px = w / 2, py = 74;
+    const Lpx = Math.min(h - 140, w * 0.36, 250);
+    const bx = px + Lpx * Math.sin(cur.th), by = py + Lpx * Math.cos(cur.th);
+
+    // Subtle brass protractor
+    ctx.save();
+    ctx.strokeStyle = 'rgba(166,106,31,0.35)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(px, py, 56, Math.PI / 2 - rad(145), Math.PI / 2 + rad(145)); ctx.stroke();
+    for (let a = -120; a <= 120; a += 30) {
+      const ar = rad(a);
+      ctx.beginPath();
+      ctx.moveTo(px + Math.sin(ar) * 50, py + Math.cos(ar) * 50);
+      ctx.lineTo(px + Math.sin(ar) * 56, py + Math.cos(ar) * 56);
+      ctx.stroke();
+    }
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = COL.axis;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + Lpx + 22); ctx.stroke();
+    ctx.restore();
+
+    // Sweep arc
+    const r0 = rad(p.theta0);
+    ctx.strokeStyle = COL.accentFade; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, Lpx, Math.PI / 2 - r0, Math.PI / 2 + r0); ctx.stroke();
+
+    if (optStrobe) {
+      for (let ts = 0; ts < Math.min(simT, 2.2); ts += 0.16) {
+        const sp = getPt(sim.pts, ts);
+        ctx.fillStyle = 'rgba(194,75,36,0.25)';
+        ctx.beginPath(); ctx.arc(px + Lpx * Math.sin(sp.th), py + Lpx * Math.cos(sp.th), 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Ceiling & rod
+    ctx.fillStyle = COL.ink; ctx.fillRect(px - 44, py - 9, 88, 9);
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+
+    const gr = ctx.createRadialGradient(bx - 3, by - 3, 2, bx, by, 14);
+    gr.addColorStop(0, '#E27D57'); gr.addColorStop(1, COL.accent);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+    handles.push({
+      x: bx, y: by, r: 22,
+      onDrag: (mx, my) => {
+        const a = Math.atan2(mx - px, Math.max(10, my - py));
+        state.params.pendulum.theta0 = Math.round(clamp(Math.abs(deg(a)), 5, 145));
+        simT = 0; renderSide(); recompute(true); persist();
+      }
+    });
+
+    if (optVec) {
+      const fs = Math.min(48 / Math.max(5, p.m * p.g), 6);
+      const tx = Math.cos(cur.th), ty = -Math.sin(cur.th);
+      arrow(ctx, bx, by, cur.v * 14 * tx, cur.v * 14 * ty, COL.blue, `v=${f1(Math.abs(cur.v))}`);
+      arrow(ctx, bx, by, -Math.sin(cur.th) * cur.T * fs, -Math.cos(cur.th) * cur.T * fs, COL.green, `T=${f1(cur.T)}`);
+      arrow(ctx, bx, by, 0, p.m * p.g * fs, COL.accent, 'mg');
+      if (optDecomp) {
+        const grLen = p.m * p.g * Math.cos(cur.th) * fs;
+        arrow(ctx, bx, by, Math.sin(cur.th) * grLen, Math.cos(cur.th) * grLen, 'rgba(194,75,36,0.75)', 'mg cosθ', { dash: true, lw: 1.4, labelOff: 22 });
+      }
+    }
+    drawPill(ctx, `θ = ${f1(deg(cur.th))}°`, px + 46, py + 26, COL.ochre);
+  }
+
+  // 7. Vertical Circular Loop (Rope vs Rod)
+  function drawLoop(ctx, w, h, p, cur, optVec) {
+    const cx = w / 2, cy = h / 2 + 8;
+    const Rpx = Math.min(w, h) * 0.34;
+    const s = Rpx / p.R;
+    const X = x => cx + x * s, Y = y => cy - y * s;
+
+    // Guide circle
+    ctx.save();
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Critical dashed top marker
+    drawPill(ctx, `最高点临界 ${p.mode === 'rope' ? '√gR' : '0'}`, cx, cy - Rpx - 22, COL.ink2);
+
+    // Path trail
+    ctx.strokeStyle = COL.accentFade; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    sim.pts.forEach((pt, i) => i ? ctx.lineTo(X(pt.x), Y(pt.y)) : ctx.moveTo(X(pt.x), Y(pt.y)));
+    ctx.stroke();
+
+    const bx = X(cur.x), by = Y(cur.y);
+    // Pivot
+    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Rope/rod
+    if (!cur.detached) {
+      ctx.strokeStyle = p.mode === 'rod' ? '#4B4741' : COL.ink;
+      ctx.lineWidth = p.mode === 'rod' ? 4 : 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke();
+    }
+
+    // Ball
+    ctx.fillStyle = cur.detached ? COL.ochre : COL.accent;
+    ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+    if (optVec) {
+      arrow(ctx, bx, by, cur.vx * 8, -cur.vy * 8, COL.blue, `v=${f1(cur.v)}`);
+      arrow(ctx, bx, by, 0, 38, COL.accent, 'mg');
+      if (!cur.detached && Math.abs(cur.T) > 0.3) {
+        const dx = cx - bx, dy = cy - by, d = Math.max(1, Math.hypot(dx, dy));
+        const dir = cur.T >= 0 ? 1 : -1;
+        const len = Math.min(72, Math.abs(cur.T) * 1.4);
+        arrow(ctx, bx, by, (dx / d) * dir * len, (dy / d) * dir * len,
+          cur.T >= 0 ? COL.green : COL.purple,
+          cur.T >= 0 ? `T=${f1(cur.T)}` : `支持N=${f1(-cur.T)}`);
+      }
+    }
+  }
+
+  // 8. Bounded Magnetic Field with full geometric construction
+  function drawBField(ctx, w, h, p, cur, optVec, optDecomp) {
+    const minX = -2.2, maxX = p.d + 2.2;
+    const padX = 46, padY = 42;
+    const s = Math.min((w - padX * 2) / (maxX - minX), (h - padY * 2) / 7.5);
+    const ox = padX - minX * s, oy = h / 2 + 12;
+    const X = x => ox + x * s, Y = y => oy - y * s;
+
+    // Shaded magnetic strip [0, d]
+    ctx.fillStyle = 'rgba(14,107,168,0.065)';
+    ctx.fillRect(X(0), 28, p.d * s, h - 56);
+    ctx.strokeStyle = COL.blue; ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(X(0), 28); ctx.lineTo(X(0), h - 28); ctx.moveTo(X(p.d), 28); ctx.lineTo(X(p.d), h - 28); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Field crosses/dots
+    ctx.fillStyle = 'rgba(14,107,168,0.42)'; ctx.font = '13px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    for (let gx = X(0) + 18; gx < X(p.d) - 6; gx += 34) {
+      for (let gy = 48; gy < h - 38; gy += 34) ctx.fillText(p.B >= 0 ? '×' : '·', gx, gy);
+    }
+    ctx.textAlign = 'left';
+    drawPill(ctx, `磁场区 d=${p.d}m (${p.B >= 0 ? '× 向里' : '· 向外'})`, X(p.d / 2), h - 18, COL.blue);
+
+    // Textbook geometry construction: circle center O, radii to entry & exit!
+    if (optDecomp && sim.center && sim.entryPt) {
+      const cx0 = X(sim.center.x), cy0 = Y(sim.center.y);
+      ctx.save();
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(107,76,154,0.35)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(cx0, cy0, sim.R * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = COL.purple; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(X(sim.entryPt.x), Y(sim.entryPt.y)); ctx.stroke();
+      if (sim.exitPt) {
+        ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(X(sim.exitPt.x), Y(sim.exitPt.y)); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = COL.purple; ctx.beginPath(); ctx.arc(cx0, cy0, 4, 0, Math.PI * 2); ctx.fill();
+      drawPill(ctx, `O (R=${f2(sim.R)}m)`, cx0, cy0 - 16, COL.purple);
+    }
+
+    // Preview + active trajectory
+    ctx.strokeStyle = COL.accentFade; ctx.lineWidth = 2;
+    ctx.beginPath();
+    sim.pts.forEach((pt, i) => i ? ctx.lineTo(X(pt.x), Y(pt.y)) : ctx.moveTo(X(pt.x), Y(pt.y)));
+    ctx.stroke();
+
+    ctx.strokeStyle = COL.accent; ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    for (const pt of sim.pts) {
+      if (pt.t > simT) break;
+      pt === sim.pts[0] ? ctx.moveTo(X(pt.x), Y(pt.y)) : ctx.lineTo(X(pt.x), Y(pt.y));
+    }
+    ctx.lineTo(X(cur.x), Y(cur.y));
+    ctx.stroke();
+
+    // Launch drag handle
+    const sx = X(-1.2), sy = Y(0), th0 = rad(p.angle);
+    const tipX = sx + Math.cos(th0) * p.v0 * 14, tipY = sy - Math.sin(th0) * p.v0 * 14;
+    if (simT < 0.08) drawDragHandle(ctx, tipX, tipY, COL.blue);
+    handles.push({
+      x: tipX, y: tipY, r: 16,
+      onDrag: (mx, my) => {
+        const vx = (mx - sx) / 14, vy = (sy - my) / 14;
+        state.params.bfield.v0 = Math.round(clamp(Math.hypot(vx, vy), 1, 6.5) * 10) / 10;
+        state.params.bfield.angle = Math.round(clamp(deg(Math.atan2(vy, Math.max(0.2, vx))), -65, 65));
+        renderSide(); recompute(false); persist();
+      }
+    });
+
+    // Particle
+    const px = X(cur.x), py = Y(cur.y);
+    ctx.fillStyle = p.qm >= 0 ? COL.accent : COL.blue;
+    ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '700 12px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.qm >= 0 ? '+' : '−', px, py);
+    ctx.textAlign = 'left';
+
+    if (optVec) {
+      arrow(ctx, px, py, cur.vx * 12, -cur.vy * 12, COL.blue, `v`);
+      if (cur.inside) arrow(ctx, px, py, cur.fbx * 13, -cur.fby * 13, COL.green, 'F_B');
+    }
+  }
+
+  // 9. 1D Collision (Lab vs CM frame)
+  function drawCollision(ctx, w, h, p, cur, optVec, optStrobe) {
+    const cy = h * 0.56;
+    const minX = -6, maxX = 6, pad = 42;
+    const X = x => pad + ((x - minX) / (maxX - minX)) * (w - pad * 2);
+    const s = (w - pad * 2) / (maxX - minX);
+    drawHatchGround(ctx, pad, w - pad, cy + 28);
+
+    // CM marker
+    ctx.fillStyle = COL.ochre;
+    ctx.font = '700 14px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.fillText('★', X(cur.xcm), cy + 48);
+    drawPill(ctx, p.mode === 'cm' ? '质心系原点 CM' : '系统质心 CM', X(cur.xcm), cy + 66, COL.ochre);
+
+    const drawBlk = (x, r, m, v, col, idx) => {
+      const bw = Math.max(44, r * 2 * s * 0.85), bh = 56, bx = X(x);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+      roundRect(ctx, bx - bw / 2, cy + 28 - bh, bw, bh, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; ctx.font = '700 12.5px ' + getComputedStyle(document.body).fontFamily;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${idx} (${m}kg)`, bx, cy + 28 - bh / 2);
+      if (optVec && Math.abs(v) > 0.08) arrow(ctx, bx, cy - 42, v * 12, 0, col, `v=${f1(v)}`);
+    };
+    drawBlk(cur.x1, sim.r1, p.m1, cur.v1, COL.accent, '1');
+    drawBlk(cur.x2, sim.r2, p.m2, cur.v2, COL.blue, '2');
+
+    if (sim.hit && Math.abs(simT - sim.tCol) < 0.14) {
+      const cp = getPt(sim.pts, sim.tCol);
+      ctx.fillStyle = 'rgba(194,75,36,0.22)';
+      ctx.beginPath(); ctx.arc(X(cp.x1 + sim.r1), cy, 24, 0, Math.PI * 2); ctx.fill();
+    }
+    drawPill(ctx, p.mode === 'cm' ? '当前：质心参考系（v_cm = 0）' : '当前：实验室参考系', w / 2, h - 22, COL.ink2);
+  }
+
+  // --- Secondary Plot: Time / Phase / Energy ---
+  function drawPlot() {
+    const { ctx, w, h } = prepCanvas(chart);
+    ctx.clearRect(0, 0, w, h);
+    const pts = sim.pts; if (!pts.length) return;
+    const cur = getPt(pts, simT);
+
+    if (plotMode === 'energy') {
+      const items = sim.energyFn(cur);
+      const total = Math.max(0.1, items.reduce((a, b) => a + b.v, 0));
+      const padL = 94, padR = 64, bw = w - padL - padR, bh = 22;
+      const gap = 14, startY = Math.max(20, (h - items.length * (bh + gap)) / 2);
+      ctx.font = '12px ' + getComputedStyle(document.body).fontFamily;
+      items.forEach((it, i) => {
+        const y = startY + i * (bh + gap);
+        ctx.fillStyle = COL.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(it.l, padL - 12, y + bh / 2);
+        ctx.fillStyle = '#F0EDE6'; roundRect(ctx, padL, y, bw, bh, 5); ctx.fill();
+        ctx.fillStyle = it.c; roundRect(ctx, padL, y, Math.max(2, bw * (it.v / total)), bh, 5); ctx.fill();
+        ctx.fillStyle = COL.ink; ctx.textAlign = 'left';
+        ctx.fillText(`${f2(it.v)} J`, padL + bw + 10, y + bh / 2);
+      });
+      return;
+    }
+
+    const padL = 48, padR = 18, padT = 18, padB = 28;
+    const pw = w - padL - padR, ph = h - padT - padB;
+
+    if (plotMode === 'phase' && sim.phaseSpec) {
+      const ps = sim.phaseSpec;
+      let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+      pts.forEach(pt => {
+        const x = ps.x(pt), y = ps.y(pt);
+        if (x < xmin) xmin = x; if (x > xmax) xmax = x;
+        if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+      });
+      if (xmax - xmin < 1e-4) { xmin -= 1; xmax += 1; }
+      if (ymax - ymin < 1e-4) { ymin -= 1; ymax += 1; }
+      const pxPad = (xmax - xmin) * 0.1, pyPad = (ymax - ymin) * 0.12;
+      xmin -= pxPad; xmax += pxPad; ymin -= pyPad; ymax += pyPad;
+      const X = v => padL + (v - xmin) / (xmax - xmin) * pw;
+      const Y = v => padT + (1 - (v - ymin) / (ymax - ymin)) * ph;
+      ctx.strokeStyle = COL.gridMajor; ctx.strokeRect(padL, padT, pw, ph);
+      if (xmin < 0 && xmax > 0) { ctx.strokeStyle = '#D5CFC3'; ctx.beginPath(); ctx.moveTo(X(0), padT); ctx.lineTo(X(0), padT + ph); ctx.stroke(); }
+      if (ymin < 0 && ymax > 0) { ctx.strokeStyle = '#D5CFC3'; ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + pw, Y(0)); ctx.stroke(); }
+      ctx.strokeStyle = COL.purple; ctx.lineWidth = 2;
+      ctx.beginPath(); pts.forEach((pt, i) => i ? ctx.lineTo(X(ps.x(pt)), Y(ps.y(pt))) : ctx.moveTo(X(ps.x(pt)), Y(ps.y(pt)))); ctx.stroke();
+      ctx.fillStyle = COL.accent; ctx.beginPath(); ctx.arc(X(ps.x(cur)), Y(ps.y(cur)), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COL.ink2; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+      ctx.fillText(ps.xl, w / 2 - 28, h - 7);
+      ctx.fillText(ps.yl, padL + 6, padT + 12);
+      return;
+    }
+
+    // Time curves
+    const specs = sim.timeSpec || [];
+    let vmin = Infinity, vmax = -Infinity;
+    specs.forEach(s => pts.forEach(pt => { const y = s.fn(pt); if (y < vmin) vmin = y; if (y > vmax) vmax = y; }));
+    if (vmax - vmin < 1e-4) { vmin -= 1; vmax += 1; }
+    const pyPad = (vmax - vmin) * 0.14; vmin -= pyPad; vmax += pyPad;
+    const X = t => padL + (t / Math.max(1e-5, sim.duration)) * pw;
+    const Y = v => padT + (1 - (v - vmin) / (vmax - vmin)) * ph;
+
+    ctx.strokeStyle = COL.gridMajor; ctx.strokeRect(padL, padT, pw, ph);
+    if (vmin < 0 && vmax > 0) {
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = COL.axis;
+      ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + pw, Y(0)); ctx.stroke(); ctx.restore();
+    }
+    specs.forEach(s => {
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2;
+      ctx.beginPath(); pts.forEach((pt, i) => i ? ctx.lineTo(X(pt.t), Y(s.fn(pt))) : ctx.moveTo(X(pt.t), Y(s.fn(pt)))); ctx.stroke();
+    });
+    const tx = X(simT);
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke();
+    ctx.fillStyle = COL.ink2; ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillText(f1(vmax), 6, padT + 9); ctx.fillText(f1(vmin), 6, padT + ph);
+    ctx.fillText('0s', padL, h - 8); ctx.fillText(f1(sim.duration) + 's', padL + pw - 26, h - 8);
+    let lx = padL + 8;
+    specs.forEach(s => {
+      ctx.fillStyle = s.color; ctx.fillRect(lx, padT + 4, 11, 3);
+      ctx.fillStyle = COL.ink2; ctx.fillText(s.label, lx + 15, padT + 9); lx += 74;
+    });
+  }
+
+  // --- Pointer drag interaction ---
+  function ptrPos(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  stage.addEventListener('pointerdown', e => {
+    const { x, y } = ptrPos(e);
+    for (const h of handles) {
+      if (Math.hypot(x - h.x, y - h.y) <= (h.r || 18)) {
+        dragCtx = h; playing = false; $('playBtn').textContent = '播放';
+        stage.classList.add('dragging');
+        stage.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    }
+  });
+  stage.addEventListener('pointermove', e => {
+    const { x, y } = ptrPos(e);
+    if (dragCtx) { dragCtx.onDrag(x, y); return; }
+    const hit = handles.some(h => Math.hypot(x - h.x, y - h.y) <= (h.r || 18));
+    stage.classList.toggle('draggable', hit);
+  });
+  stage.addEventListener('pointerup', () => { dragCtx = null; stage.classList.remove('dragging'); });
+  stage.addEventListener('pointercancel', () => { dragCtx = null; stage.classList.remove('dragging'); });
+
+  // --- Animation Loop ---
+  function tick(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (playing && sim && !dragCtx) {
+      simT += dt * speed;
+      if (simT > sim.duration) simT = 0;
+      drawAll();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // --- Local Chinese problem text parser ---
+  function parseProblem(text) {
+    const t = text.trim();
+    if (!t) return { ok: false, msg: '先粘贴一段物理题干。' };
+    const grab = re => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+    let model = null;
+    if (/传送带|皮带/.test(t)) model = 'conveyor';
+    else if (/木板|板块|叠放|长木板/.test(t)) model = 'plank';
+    else if (/竖直.*圆周|轻绳|轻杆|过山车|脱轨/.test(t)) model = 'loop';
+    else if (/磁场|洛伦兹|带电粒子|回旋|磁感应/.test(t)) model = 'bfield';
+    else if (/碰撞|弹性|粘在|动量守恒/.test(t)) model = 'collision';
+    else if (/单摆|摆长|摆球/.test(t)) model = 'pendulum';
+    else if (/弹簧|劲度|简谐|振子/.test(t)) model = 'spring';
+    else if (/斜面|斜劈|滑块/.test(t)) model = 'incline';
+    else if (/平抛|斜抛|抛射|抛体/.test(t)) model = 'projectile';
+    if (!model) return { ok: false, msg: '未识别到内置模型，可手动点顶部切换，或在工作台点「发给 Eee 拆题」。' };
+
+    const u = {};
+    const mV = grab(/([0-9]+(?:\.[0-9]+)?)\s*kg/i);
+    const vV = grab(/([0-9]+(?:\.[0-9]+)?)\s*m\/s(?![²2])/i);
+    const aV = grab(/([0-9]+(?:\.[0-9]+)?)\s*[°度]/);
+    const muV = grab(/(?:μ|mu|摩擦[因系]数)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    const LV = grab(/(?:长度?|L|摆长)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)\s*m\b/i);
+    const BV = grab(/(?:B|磁感应强度)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)/i) ?? grab(/([0-9]+(?:\.[0-9]+)?)\s*T\b/);
+    const kV = grab(/(?:k|劲度系数)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)/i) ?? grab(/([0-9]+(?:\.[0-9]+)?)\s*N\/m/i);
+
+    if (model === 'conveyor') {
+      if (vV !== null) u.vb = vV; if (LV !== null) u.L = LV; if (muV !== null) u.mu = muV;
+      if (aV !== null) u.angle = aV; if (mV !== null) u.m = mV;
+    } else if (model === 'projectile') {
+      if (vV !== null) u.v0 = vV; u.angle = /平抛/.test(t) && aV === null ? 0 : (aV ?? 42);
+      const hV = grab(/(?:高[度为]?|h\s*=?\s*)([0-9]+(?:\.[0-9]+)?)\s*m\b/i);
+      if (hV !== null) u.h0 = hV;
+    } else if (model === 'incline') {
+      if (mV !== null) u.m = mV; if (aV !== null) u.angle = aV; if (muV !== null) u.mu = muV;
+      if (vV !== null) u.v0 = /下滑/.test(t) ? -vV : vV;
+    } else if (model === 'spring') {
+      if (mV !== null) u.m = mV; if (kV !== null) u.k = kV; if (vV !== null) u.v0 = vV;
+    } else if (model === 'pendulum') {
+      if (LV !== null) u.L = LV; if (mV !== null) u.m = mV; if (aV !== null) u.theta0 = aV;
+    } else if (model === 'bfield') {
+      if (BV !== null) u.B = BV; if (vV !== null) u.v0 = vV; if (LV !== null) u.d = LV;
+      if (/负电|电子/.test(t)) u.qm = -1;
+    } else if (model === 'loop') {
+      if (LV !== null) u.R = LV; if (mV !== null) u.m = mV; if (vV !== null) u.vBot = vV;
+      if (/杆/.test(t)) u.mode = 'rod'; else if (/绳/.test(t)) u.mode = 'rope';
+    } else if (model === 'collision') {
+      if (/完全非弹性|粘/.test(t)) u.e = 0; else if (/弹性/.test(t)) u.e = 1;
+      if (mV !== null) u.m1 = mV; if (vV !== null) u.v1 = vV;
+    } else if (model === 'plank') {
+      if (muV !== null) u.mu1 = muV; if (vV !== null) u.v10 = vV;
+    }
+
+    const md = MODELS[model];
+    for (const [k, v] of Object.entries(u)) {
+      if (k === 'mode') { state.params[model].mode = v; continue; }
+      const pd = md.params.find(x => x.id === k);
+      if (pd) state.params[model][k] = clamp(v, pd.min, pd.max);
+    }
+    state.model = model; simT = 0; playing = true; $('playBtn').textContent = '暂停';
+    renderAll(); persist();
+    return { ok: true, msg: `已识别为「${md.name}」并填入 ${Object.keys(u).length} 项参数，可切回「分步解析」查看推演。` };
+  }
+
+  // --- Wire Controls ---
+  $('playBtn').onclick = () => { playing = !playing; $('playBtn').textContent = playing ? '暂停' : '播放'; };
+  $('prevBtn').onclick = () => { playing = false; $('playBtn').textContent = '播放'; simT = Math.max(0, simT - 0.02); drawAll(); };
+  $('nextBtn').onclick = () => { playing = false; $('playBtn').textContent = '播放'; simT = Math.min(sim.duration, simT + 0.02); drawAll(); };
+  $('replayBtn').onclick = () => { simT = 0; playing = true; $('playBtn').textContent = '暂停'; drawAll(); };
+  $('scrubber').oninput = e => { playing = false; $('playBtn').textContent = '播放'; simT = (e.target.value / 1000) * sim.duration; drawAll(); };
+  $('speedSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    $('speedSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+  });
+  $('plotTabs').querySelectorAll('button').forEach(b => b.onclick = () => {
+    plotMode = b.dataset.plot;
+    $('plotTabs').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+    drawPlot();
+  });
+  $('sideTabs').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const p = b.dataset.pane;
+    $('sideTabs').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+    ['params', 'steps', 'cards'].forEach(id => $('pane-' + id).style.display = id === p ? 'block' : 'none');
+  });
+  ['optVec', 'optDecomp', 'optStrobe'].forEach(id => $(id).onchange = drawAll);
+  $('resetDefaultBtn').onclick = () => {
+    MODELS[state.model].params.forEach(pd => state.params[state.model][pd.id] = pd.def);
+    if (MODELS[state.model].modes) state.params[state.model].mode = MODELS[state.model].modes[0].id;
+    renderSide(); recompute(true); persist();
+  };
+  $('parseBtn').onclick = () => { $('parseMsg').textContent = parseProblem($('problemText').value).msg; };
+  $('saveCardBtn').onclick = () => {
+    const txt = $('problemText').value.trim();
+    const title = txt ? txt.slice(0, 18) + (txt.length > 18 ? '…' : '') : `${MODELS[state.model].name} · ${sim.stateLabel || '自定义'}`;
+    state.savedCards.unshift({ id: 'c_' + Date.now(), title, model: state.model, params: { ...state.params[state.model] } });
+    if (state.savedCards.length > 24) state.savedCards.pop();
+    renderSide(); persist();
+    $('parseMsg').textContent = '已保存到「我的题卡」。';
+    if (window.IFApp?.toast) window.IFApp.toast('已存为题卡');
+  };
+  $('presentBtn').onclick = () => { const on = document.body.classList.toggle('present'); $('presentBtn').textContent = on ? '退出全屏' : '讲课全屏'; drawAll(); };
+  $('exportPngBtn').onclick = () => {
+    const url = stage.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = `physics-${state.model}.png`; a.click();
+  };
+  $('askAgentBtn').onclick = () => {
+    if (window.IFApp?.askAgent) {
+      window.IFApp.askAgent(`请帮我拆解这道物理题（模型：${MODELS[state.model].name}，参数：${JSON.stringify(state.params[state.model])}，题干：${$('problemText').value.trim() || '未填'}）`);
+    }
+  };
+  window.addEventListener('resize', drawAll);
+
+  boot();
+})();
+</script>
+</body>
+</html>
