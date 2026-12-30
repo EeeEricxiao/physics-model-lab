@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-<title>物理题模型实验室 · 精工版</title>
+<title>物理题模型实验室 · 高一平抛课堂版</title>
 <style>
   :root {
     --bg: #F6F4EF;
@@ -631,7 +631,7 @@
     <div class="brand">
       <div class="logo-mark">F=ma</div>
       <h1>物理题模型实验室</h1>
-      <span class="sub">教学级受力分析 · 临界点推演 · 拖拽调参</span>
+      <span class="sub">高一必修二平抛分运动对比 · 同时落地演示 · 拖拽调参</span>
     </div>
     <div class="header-actions">
       <span class="save-dot" id="saveDot"></span>
@@ -685,7 +685,7 @@
           </div>
           <div class="toggles">
             <label><input type="checkbox" id="optVec" checked /> 矢量</label>
-            <label><input type="checkbox" id="optDecomp" checked /> 正交分解</label>
+            <label><input type="checkbox" id="optDecomp" checked /> 分运动/正交分解</label>
             <label><input type="checkbox" id="optStrobe" checked /> 频闪点</label>
           </div>
         </div>
@@ -809,20 +809,22 @@
       dragTip: '可直接拖拽速度箭头或发射点高度',
       legend: [
         { c: COL.accent, l: '实际轨迹' },
-        { c: COL.blue, l: '速度 v / 分量' },
-        { c: COL.ochre, l: '加速度' },
-        { c: COL.ghost, l: '理想对照' }
+        { c: COL.green, l: '自由落体对照' },
+        { c: COL.blue, l: '水平匀速 / v' },
+        { c: COL.ochre, l: '加速度 g' }
       ],
       presets: [
-        { name: '平抛落地', vals: { v0: 14, angle: 0, h0: 12, g: 9.8, k: 0 } },
+        { name: '高一经典 (v₀=10, h=20, g=10)', vals: { v0: 10, angle: 0, h0: 20, g: 10, k: 0 } },
+        { name: '平抛落地 (g=9.8)', vals: { v0: 14, angle: 0, h0: 12, g: 9.8, k: 0 } },
+        { name: '高一速算 (v₀=15, h=5, g=10)', vals: { v0: 15, angle: 0, h0: 5, g: 10, k: 0 } },
         { name: '45°最大射程', vals: { v0: 20, angle: 45, h0: 0, g: 9.8, k: 0 } },
         { name: '空气阻力对比', vals: { v0: 22, angle: 48, h0: 0, g: 9.8, k: 0.25 } }
       ],
       params: [
-        { id: 'v0', label: '初速度 v₀', min: 2, max: 35, step: 0.5, def: 18, unit: 'm/s' },
-        { id: 'angle', label: '抛射角 θ（0°=平抛）', min: 0, max: 85, step: 1, def: 42, unit: '°' },
-        { id: 'h0', label: '初始高度 h₀', min: 0, max: 25, step: 0.5, def: 4, unit: 'm' },
-        { id: 'g', label: '重力加速度 g', min: 1.6, max: 20, step: 0.2, def: 9.8, unit: 'm/s²' },
+        { id: 'v0', label: '初速度 v₀', min: 2, max: 35, step: 0.5, def: 10, unit: 'm/s' },
+        { id: 'angle', label: '抛射角 θ（0°=平抛）', min: 0, max: 85, step: 1, def: 0, unit: '°' },
+        { id: 'h0', label: '初始高度 h₀', min: 0, max: 25, step: 0.5, def: 20, unit: 'm' },
+        { id: 'g', label: '重力加速度 g', min: 1.6, max: 20, step: 0.2, def: 10, unit: 'm/s²' },
         { id: 'k', label: '空气阻力 k/m', min: 0, max: 0.8, step: 0.02, def: 0, unit: 's⁻¹' }
       ],
       simulate(p) {
@@ -895,9 +897,13 @@
               desc: '水平位移与竖直下落彼此独立，飞行时间只由高度决定。'
             },
             {
-              kind: 'res', title: '③ 落地射程与速度', tJump: main.duration,
-              math: `R = ${f2(main.range)} m${p.k > 0 ? `（比理想少 ${f2(Math.max(0, ideal.range - main.range))} m）` : ''}\nv_end = ${f2(main.vEnd)} m/s`,
-              desc: p.k === 0 && p.h0 === 0 ? '同一初速下 θ 与 90°−θ 射程相等，45° 最大。' : '点击右上时间标签可直接跳到该时刻核对矢量三角形。'
+              kind: 'res', title: p.angle === 0 && p.k === 0 ? '③ 落地射程与偏转角推论' : '③ 落地射程与速度', tJump: main.duration,
+              math: p.angle === 0 && p.k === 0
+                ? `x = v₀·t = ${f2(main.range)} m,   v_end = ${f2(main.vEnd)} m/s\ntan α = h₀/x = ${f2(p.h0 / Math.max(1e-6, main.range))},   tan θ = vᵧ/vₓ = ${f2(Math.abs(loss.vy) / Math.max(1e-6, loss.vx))}（恰为 2·tan α）`
+                : `R = ${f2(main.range)} m${p.k > 0 ? `（比理想少 ${f2(Math.max(0, ideal.range - main.range))} m）` : ''}\nv_end = ${f2(main.vEnd)} m/s`,
+              desc: p.angle === 0 && p.k === 0
+                ? '平抛二级结论：任意时刻速度反向延长线必过水平位移中点（x/2），速度偏转角正切值恒等于位移偏转角的 2 倍。'
+                : (p.k === 0 && p.h0 === 0 ? '同一初速下 θ 与 90°−θ 射程相等，45° 最大。' : '点击右上时间标签可直接跳到该时刻核对矢量三角形。')
             }
           ]
         };
@@ -1679,7 +1685,7 @@
   };
 
   // --- Persistence & State ---
-  const STORE_KEY = 'physics_lab_v2';
+  const STORE_KEY = 'physics_lab_g1_v1';
   const defState = {
     model: 'projectile',
     params: {},
@@ -2099,6 +2105,68 @@
       ctx.fillStyle = COL.wood; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.4;
       ctx.fillRect(ox - 16, Y(p.h0), 16, oy - Y(p.h0));
       ctx.strokeRect(ox - 16, Y(p.h0), 16, oy - Y(p.h0));
+    }
+
+    // Flat-throw split-motion decomposition: horizontal uniform shadow + vertical free-fall comparison ball ("同时落地")
+    const isFlat = p.angle === 0 && p.h0 > 0.1;
+    if (isFlat && optDecomp) {
+      const topY = Y(p.h0);
+      const freeY = Math.max(0, p.h0 - 0.5 * p.g * simT * simT);
+      const yShow = p.k === 0 ? cur.y : freeY;
+      // Guide rails along y = h0 and x = 0
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(14,107,168,0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(X(0), topY); ctx.lineTo(X(maxX * 0.92), topY); ctx.stroke();
+      // Vertical projection from horizontal shadow down to ball
+      ctx.strokeStyle = 'rgba(14,107,168,0.5)';
+      ctx.beginPath(); ctx.moveTo(X(cur.x), topY); ctx.lineTo(X(cur.x), Y(cur.y)); ctx.stroke();
+      // Horizontal projection from free-fall comparison ball to ball
+      ctx.strokeStyle = 'rgba(29,120,86,0.55)';
+      ctx.beginPath(); ctx.moveTo(X(0), Y(yShow)); ctx.lineTo(X(cur.x), Y(yShow)); ctx.stroke();
+      // Displacement line + midpoint mark for tan(theta)=2tan(alpha)
+      if (cur.x > 0.2 && p.k === 0) {
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = 'rgba(107,76,154,0.45)';
+        ctx.beginPath(); ctx.moveTo(X(0), topY); ctx.lineTo(X(cur.x), Y(cur.y)); ctx.stroke();
+        const midX = X(cur.x * 0.5);
+        ctx.setLineDash([]);
+        ctx.fillStyle = COL.purple;
+        ctx.beginPath(); ctx.arc(midX, topY, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(midX, topY); ctx.lineTo(X(cur.x), Y(cur.y)); ctx.strokeStyle = 'rgba(107,76,154,0.28)'; ctx.stroke();
+      }
+      ctx.restore();
+
+      // Strobe ticks on top horizontal rail (equal Δx) and vertical axis (1:3:5 Δy)
+      if (optStrobe) {
+        for (let ts = 0.25; ts < sim.duration; ts += 0.25) {
+          const sp = getPt(sim.pts, ts);
+          const active = ts <= simT;
+          // Horizontal equal-spacing dot
+          ctx.fillStyle = active ? 'rgba(14,107,168,0.75)' : 'rgba(14,107,168,0.22)';
+          ctx.beginPath(); ctx.arc(X(sp.x), topY, 2.6, 0, Math.PI * 2); ctx.fill();
+          // Vertical free-fall dot (1:3:5 spacing)
+          const sy = Math.max(0, p.h0 - 0.5 * p.g * ts * ts);
+          ctx.fillStyle = active ? 'rgba(29,120,86,0.75)' : 'rgba(29,120,86,0.22)';
+          ctx.beginPath(); ctx.arc(X(0), Y(sy), 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Horizontal uniform-motion shadow ball
+      const hx = X(cur.x), hy = topY;
+      ctx.fillStyle = COL.blue;
+      ctx.beginPath(); ctx.arc(hx, hy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+      if (cur.x > 0.6) drawPill(ctx, `水平匀速 x=${f1(cur.x)}m`, hx, hy - 18, COL.blue);
+
+      // Vertical free-fall comparison ball ("同时落地")
+      const fx = X(0), fy = Y(yShow);
+      ctx.fillStyle = COL.green;
+      ctx.beginPath(); ctx.arc(fx, fy, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+      const fallLabel = p.k === 0 ? (simT >= sim.duration - 0.02 ? '同时落地 ✓' : `自由落体 h=${f1(yShow)}m`) : (yShow <= 0.01 ? '理想自由落体已先落地' : `自由落体 h=${f1(yShow)}m`);
+      drawPill(ctx, fallLabel, fx + 62, Math.min(oy - 16, Math.max(padT + 14, fy)), COL.green);
     }
 
     // Launch drag handle for (v0, angle)
@@ -2891,6 +2959,17 @@
     }
   };
   window.addEventListener('resize', drawAll);
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (e.target && e.target.isContentEditable) return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); $('prevBtn').click(); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); $('nextBtn').click(); }
+    else if (e.key === 'r' || e.key === 'R') { $('replayBtn').click(); }
+    else if (e.key === 'p' || e.key === 'P') { $('presentBtn').click(); }
+  });
 
   boot();
 })();
