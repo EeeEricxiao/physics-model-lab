@@ -723,7 +723,7 @@
           <button class="btn primary" id="parseBtn">识别并建模</button>
           <button class="btn" id="saveCardBtn">存为题卡</button>
         </div>
-        <div class="parse-msg" id="parseMsg">支持：抛体、斜面、传送带、板块叠放、弹簧振子、单摆、竖直圆周（绳/杆）、有界磁场、一维碰撞。</div>
+        <div class="parse-msg" id="parseMsg">支持：抛体、斜面、传送带、板块叠放、弹簧振子、单摆、竖直圆周（绳/杆）、有界磁场、电磁感应导轨、凸透镜成像、一维碰撞。</div>
         <div class="sub-h" style="margin-top:16px;"><span>我的题卡</span></div>
         <div class="saved-list" id="savedList"></div>
         <div class="hint-foot">提示：若在工作台「小应用」里打开，题卡会自动保存到云端；单独打开 HTML 时保存在当前浏览器本地。</div>
@@ -799,7 +799,8 @@
   const GROUPS = [
     { label: '力学', ids: ['projectile', 'incline', 'conveyor', 'plank'] },
     { label: '圆周/振动', ids: ['spring', 'pendulum', 'loop'] },
-    { label: '电磁', ids: ['bfield'] },
+    { label: '电磁', ids: ['bfield', 'induction'] },
+    { label: '光学', ids: ['lens'] },
     { label: '动量', ids: ['collision'] }
   ];
 
@@ -1592,6 +1593,163 @@
       }
     },
 
+    induction: {
+      name: '电磁感应导轨',
+      dragTip: '调节外力 F / 电阻 R 观察收尾速度与焦耳热',
+      legend: [
+        { c: COL.purple, l: '外力 F' },
+        { c: COL.green, l: '安培力 F_A' },
+        { c: COL.accent, l: '感应电流 I' },
+        { c: COL.blue, l: '速度 v' }
+      ],
+      presets: [
+        { name: '恒力拉动·达收尾', vals: { B: 1.0, L: 1.0, R: 2.0, m: 1.0, F: 2.0, v0: 0 } },
+        { name: '初速滑入·减速刹车', vals: { B: 1.2, L: 1.0, R: 1.5, m: 1.0, F: 0, v0: 6.0 } },
+        { name: '大电阻·快达极限', vals: { B: 1.0, L: 1.5, R: 5.0, m: 1.0, F: 2.0, v0: 0 } }
+      ],
+      params: [
+        { id: 'B', label: '磁感应强度 B (×向里)', min: 0.2, max: 2.5, step: 0.1, def: 1.0, unit: 'T' },
+        { id: 'L', label: '导轨宽度 L', min: 0.5, max: 2.5, step: 0.1, def: 1.0, unit: 'm' },
+        { id: 'R', label: '回路总电阻 R', min: 0.5, max: 8.0, step: 0.5, def: 2.0, unit: 'Ω' },
+        { id: 'm', label: '导体棒质量 m', min: 0.2, max: 4.0, step: 0.2, def: 1.0, unit: 'kg' },
+        { id: 'F', label: '水平恒定拉力 F', min: 0, max: 8.0, step: 0.5, def: 2.0, unit: 'N' },
+        { id: 'v0', label: '初始速度 v₀', min: 0, max: 8.0, step: 0.5, def: 0, unit: 'm/s' }
+      ],
+      simulate(p) {
+        const dt = 0.015, dur = 6.5;
+        const coeff = (p.B * p.B * p.L * p.L) / p.R;
+        const vm = coeff > 1e-6 ? p.F / coeff : Infinity;
+        const tau = coeff > 1e-6 ? p.m / coeff : Infinity;
+        let x = 0, v = p.v0, Q = 0, t = 0, tReach = null;
+        const pts = [];
+        while (t <= dur) {
+          const emf = p.B * p.L * v;
+          const I = emf / p.R;
+          const FA = p.B * I * p.L;
+          const a = (p.F - FA) / p.m;
+          const P = I * I * p.R;
+          const q = (p.B * p.L * x) / p.R;
+          if (tReach === null && p.F > 0 && Math.abs(v - vm) < 0.05 * Math.max(0.5, vm)) tReach = t;
+          pts.push({ t, x, v, a, emf, I, FA, P, Q, q, Ek: 0.5 * p.m * v * v });
+          const nxt = rk4([x, v, Q], dt, s => {
+            const ii = (p.B * p.L * s[1]) / p.R;
+            const fa = p.B * ii * p.L;
+            return [s[1], (p.F - fa) / p.m, ii * ii * p.R];
+          });
+          x = nxt[0]; v = nxt[1]; Q = nxt[2]; t += dt;
+        }
+        const last = pts[pts.length - 1];
+        return {
+          pts, duration: dur, vm, tau, coeff, tReach,
+          stateLabel: p.F === 0 ? '安培力阻尼刹车' : `收尾速度 ${f2(vm)} m/s`,
+          events: tReach !== null ? [{ t: tReach, label: '≈收尾' }] : [],
+          phaseSpec: { x: pt => pt.x, y: pt => pt.v, xl: '位移 x (m)', yl: '速度 v (m/s)' },
+          timeSpec: [
+            { fn: pt => pt.v, color: COL.blue, label: 'v (m/s)' },
+            { fn: pt => pt.I, color: COL.accent, label: 'I (A)' }
+          ],
+          energyFn: pt => [
+            { l: '导体棒动能 Ek', v: pt.Ek, c: COL.blue },
+            { l: '焦耳热 Q_J', v: pt.Q, c: COL.accent }
+          ],
+          metrics: [
+            { k: '收尾速度 v_m', v: p.F === 0 ? '0.00 m/s' : f2(vm) + ' m/s', hi: true },
+            { k: '时间常数 τ', v: f2(tau) + ' s' },
+            { k: '末电动势 E', v: f2(last.emf) + ' V' },
+            { k: '总焦耳热 Q', v: f2(last.Q) + ' J', hi: true },
+            { k: '通过电荷量 q', v: f2(last.q) + ' C' }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 切割磁感线 + 欧姆定律 + 安培力',
+              math: `E = BLv,   I = BLv / R\nF_A = BIL = (B²L² / R)·v = ${f2(coeff)}·v`,
+              desc: '由右手定则：棒向右切割向里磁场（×），棒内感应电流方向向上（↑）。'
+            },
+            {
+              title: '② 临界收尾速度（a = 0 ⇔ F = F_A）', tJump: tReach ?? undefined,
+              math: p.F > 0
+                ? `v_m = F·R / (B²L²) = ${f2(vm)} m/s\n特征弛豫时间 τ = mR / (B²L²) = ${f2(tau)} s`
+                : `无外力时安培力只做负功，v 按指数衰减 v(t) = v₀·e^(−t/τ) 停下。`
+            },
+            {
+              kind: 'res', title: '③ 电荷量与能量守恒（高频秒杀公式）',
+              math: `q = ΔΦ / R = BLx / R = ${f2(last.q)} C\nW_F = ΔEk + Q_焦耳热 ⇒ Q = ${f2(last.Q)} J`,
+              desc: '电荷量 q 只与磁通量变化量 ΔΦ 和总电阻 R 有关，与快慢过程无关！'
+            }
+          ]
+        };
+      }
+    },
+
+    lens: {
+      name: '凸透镜成像',
+      dragTip: '直接左右拖物体或上下拖箭头高度，看虚实像与光路切换！',
+      legend: [
+        { c: COL.accent, l: '物体 AB' },
+        { c: COL.blue, l: '成像 A\'B\'' },
+        { c: COL.ochre, l: '三条特殊光线' },
+        { c: COL.green, l: '焦点 F / 2F' }
+      ],
+      presets: [
+        { name: 'u > 2f (缩小实像)', vals: { f: 1.5, u: 4.5, hObj: 1.3 } },
+        { name: 'u = 2f (等大实像)', vals: { f: 1.5, u: 3.0, hObj: 1.3 } },
+        { name: 'f < u < 2f (放大实像)', vals: { f: 1.5, u: 2.2, hObj: 1.1 } },
+        { name: 'u < f (放大虚像)', vals: { f: 1.8, u: 1.0, hObj: 1.0 } }
+      ],
+      params: [
+        { id: 'f', label: '焦距 f', min: 0.8, max: 3.0, step: 0.1, def: 1.5, unit: 'm' },
+        { id: 'u', label: '物距 u（物体到光心）', min: 0.4, max: 6.0, step: 0.1, def: 4.2, unit: 'm' },
+        { id: 'hObj', label: '物高 h', min: 0.5, max: 2.0, step: 0.1, def: 1.3, unit: 'm' }
+      ],
+      simulate(p) {
+        const diff = p.u - p.f;
+        const atFocus = Math.abs(diff) < 0.04;
+        const v = atFocus ? Infinity : (p.u * p.f) / diff;
+        const M = atFocus ? Infinity : Math.abs(v / p.u);
+        const hImg = atFocus ? Infinity : -(v / p.u) * p.hObj;
+        const isVirtual = !atFocus && v < 0;
+        let zone = '';
+        if (atFocus) zone = 'u = f · 平行光不成像';
+        else if (isVirtual) zone = 'u < f · 正立放大虚像（放大镜）';
+        else if (Math.abs(p.u - 2 * p.f) < 0.08) zone = 'u = 2f · 倒立等大实像';
+        else if (p.u > 2 * p.f) zone = 'u > 2f · 倒立缩小实像（照相机）';
+        else zone = 'f < u < 2f · 倒立放大实像（投影仪）';
+        const pts = [{ t: 0, u: p.u, v: isFinite(v) ? v : 0, M: isFinite(M) ? M : 0, hImg: isFinite(hImg) ? hImg : 0 }];
+        pts.push({ t: 1, u: p.u, v: isFinite(v) ? v : 0, M: isFinite(M) ? M : 0, hImg: isFinite(hImg) ? hImg : 0 });
+        return {
+          pts, duration: 1, v, M, hImg, isVirtual, atFocus, zone,
+          stateLabel: zone, events: [],
+          phaseSpec: { x: () => p.u, y: () => (isFinite(v) ? clamp(v, -8, 8) : 0), xl: '物距 u', yl: '像距 v' },
+          timeSpec: [
+            { fn: () => p.u, color: COL.accent, label: 'u (物距)' },
+            { fn: () => (isFinite(v) ? clamp(v, -6, 8) : 0), color: COL.blue, label: 'v (像距)' }
+          ],
+          energyFn: () => [
+            { l: '物高 h', v: p.hObj, c: COL.accent },
+            { l: '像高 |h\'|', v: isFinite(hImg) ? Math.min(8, Math.abs(hImg)) : 0, c: COL.blue }
+          ],
+          metrics: [
+            { k: '像距 v', v: atFocus ? '∞' : f2(v) + ' m', hi: true },
+            { k: '放大率 M', v: atFocus ? '∞' : f2(M) + ' ×', hi: true },
+            { k: '像高 h\'', v: atFocus ? '∞' : f2(hImg) + ' m' },
+            { k: '成像性质', v: atFocus ? '不成像' : (isVirtual ? '正立虚像' : '倒立实像') }
+          ],
+          steps: [
+            {
+              kind: 'key', title: '① 薄透镜成像公式（高斯公式）',
+              math: `1/u + 1/v = 1/f\n1/${f2(p.u)} + 1/v = 1/${f2(p.f)}  ⇒  v = ${atFocus ? '∞' : f2(v) + ' m'}`,
+              desc: isVirtual ? 'v < 0 表示像与物在透镜同侧，为折射光线反向延长线交汇而成的虚像。' : 'v > 0 表示像在透镜另一侧，为实际光线会聚的倒立实像。'
+            },
+            {
+              kind: 'res', title: '② 口诀速记：物近像远像变大',
+              math: `当前区间：${zone}\n放大率 M = |v/u| = ${atFocus ? '∞' : f2(M)}`,
+              desc: '在左侧画布直接左右拖动红色物体箭头，感受过 2f 与 f 临界点时的像距跳变！'
+            }
+          ]
+        };
+      }
+    },
+
     collision: {
       name: '一维碰撞',
       dragTip: '可一键切换实验室参考系 / 质心参考系',
@@ -2030,6 +2188,8 @@
     else if (state.model === 'pendulum') drawPendulum(ctx, w, h, p, cur, optVec, optDecomp, optStrobe);
     else if (state.model === 'loop') drawLoop(ctx, w, h, p, cur, optVec, optDecomp);
     else if (state.model === 'bfield') drawBField(ctx, w, h, p, cur, optVec, optDecomp);
+    else if (state.model === 'induction') drawInduction(ctx, w, h, p, cur, optVec);
+    else if (state.model === 'lens') drawLens(ctx, w, h, p, cur);
     else if (state.model === 'collision') drawCollision(ctx, w, h, p, cur, optVec, optStrobe);
 
     drawPlot();
@@ -2620,6 +2780,159 @@
     }
   }
 
+  // 10. EM Induction Rail
+  function drawInduction(ctx, w, h, p, cur, optVec) {
+    const padX = 56, cy = h * 0.52;
+    const railSpan = w - padX * 2 - 40;
+    const railHalf = Math.min(82, Math.max(46, p.L * 42));
+    const leftX = padX + 34, rightX = leftX + railSpan;
+    const maxX = Math.max(8, sim.pts[sim.pts.length - 1].x * 1.08);
+    const sx = railSpan / maxX;
+
+    // Shaded B-field between rails
+    ctx.fillStyle = 'rgba(14,107,168,0.065)';
+    ctx.fillRect(leftX, cy - railHalf, railSpan, railHalf * 2);
+    ctx.fillStyle = 'rgba(14,107,168,0.40)'; ctx.font = '13px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    for (let gx = leftX + 26; gx < rightX - 10; gx += 40) {
+      for (let gy = cy - railHalf + 20; gy < cy + railHalf - 10; gy += 36) ctx.fillText('×', gx, gy);
+    }
+    ctx.textAlign = 'left';
+
+    // Parallel rails
+    ctx.strokeStyle = '#4B4741'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(leftX, cy - railHalf); ctx.lineTo(rightX, cy - railHalf);
+    ctx.moveTo(leftX, cy + railHalf); ctx.lineTo(rightX, cy + railHalf);
+    ctx.stroke();
+
+    // Left resistor box R (glows softly with Joule heating power P)
+    const pNorm = clamp(cur.P / Math.max(1, p.F * (sim.vm || 2) + 2), 0, 1);
+    ctx.strokeStyle = '#4B4741'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(leftX, cy - railHalf); ctx.lineTo(leftX, cy - 26);
+    ctx.moveTo(leftX, cy + 26); ctx.lineTo(leftX, cy + railHalf);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(194,75,36,${0.08 + pNorm * 0.55})`;
+    ctx.strokeStyle = pNorm > 0.25 ? COL.accent : COL.ink; ctx.lineWidth = 2;
+    roundRect(ctx, leftX - 11, cy - 26, 22, 52, 4); ctx.fill(); ctx.stroke();
+    drawPill(ctx, `R=${p.R}Ω`, leftX, cy + railHalf + 18, COL.ink2);
+
+    // Moving conducting rod
+    const rx = clamp(leftX + 28 + cur.x * sx, leftX + 20, rightX - 12);
+    const rg = ctx.createLinearGradient(rx - 6, 0, rx + 6, 0);
+    rg.addColorStop(0, '#D98E54'); rg.addColorStop(0.5, '#F2BE8C'); rg.addColorStop(1, '#A6622E');
+    ctx.fillStyle = rg; ctx.strokeStyle = '#6E3B16'; ctx.lineWidth = 1.6;
+    roundRect(ctx, rx - 6, cy - railHalf - 8, 12, railHalf * 2 + 16, 4); ctx.fill(); ctx.stroke();
+
+    if (optVec) {
+      if (p.F > 0) arrow(ctx, rx, cy - 22, Math.min(72, p.F * 14), 0, COL.purple, `F=${p.F}`);
+      if (cur.FA > 0.05) arrow(ctx, rx, cy + 22, -Math.min(72, cur.FA * 14), 0, COL.green, `F_A=${f1(cur.FA)}`);
+      if (cur.v > 0.1) arrow(ctx, rx, cy - railHalf - 22, Math.min(72, cur.v * 11), 0, COL.blue, `v=${f1(cur.v)}`);
+      if (cur.I > 0.05) arrow(ctx, rx + 18, cy + 24, 0, -48, COL.accent, `I=${f2(cur.I)}A`);
+    }
+    drawPill(ctx, `E = BLv = ${f2(cur.emf)} V · Q_J = ${f2(cur.Q)} J`, w / 2, h - 20, COL.accent);
+  }
+
+  // 11. Convex Lens Optics with 3 Principal Rays & Drag
+  function drawLens(ctx, w, h, p, cur) {
+    const cx = w / 2, cy = h * 0.54;
+    const maxSpan = 6.2;
+    const s = Math.min((w - 80) / (maxSpan * 2), (h - 90) / 5.2);
+    const X = x => cx + x * s, Y = y => cy - y * s;
+
+    // Principal optical axis
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.3;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(22, cy); ctx.lineTo(w - 22, cy); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Focal points F and 2F
+    [-2 * p.f, -p.f, p.f, 2 * p.f].forEach((fx, i) => {
+      const px = X(fx);
+      ctx.fillStyle = i === 1 || i === 2 ? COL.green : COL.ink3;
+      ctx.beginPath(); ctx.arc(px, cy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+      ctx.textAlign = 'center';
+      ctx.fillText(['2F', 'F', 'F\'', '2F\''][i], px, cy + 18);
+    });
+    ctx.textAlign = 'left';
+
+    // Convex lens glass body
+    const lh = Math.min(h * 0.36, 150);
+    ctx.fillStyle = 'rgba(14,107,168,0.12)';
+    ctx.strokeStyle = COL.blue; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - lh);
+    ctx.quadraticCurveTo(cx + 22, cy, cx, cy + lh);
+    ctx.quadraticCurveTo(cx - 22, cy, cx, cy - lh);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.ink2; ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillText('O', cx + 8, cy + 14);
+
+    // Object arrow at x = -u
+    const ox = X(-p.u), oy = Y(p.hObj);
+    arrow(ctx, ox, cy, 0, -(cy - oy), COL.accent, `物 AB`, { lw: 3, labelOff: 16 });
+    drawDragHandle(ctx, ox, oy, COL.accent);
+    handles.push({
+      x: ox, y: oy, r: 22,
+      onDrag: (mx, my) => {
+        state.params.lens.u = Math.round(clamp((cx - mx) / s, 0.4, 6.0) * 10) / 10;
+        state.params.lens.hObj = Math.round(clamp((cy - my) / s, 0.5, 2.0) * 10) / 10;
+        renderSide(); recompute(false); persist();
+      }
+    });
+    handles.push({
+      x: ox, y: (cy + oy) / 2, r: 18,
+      onDrag: (mx) => {
+        state.params.lens.u = Math.round(clamp((cx - mx) / s, 0.4, 6.0) * 10) / 10;
+        renderSide(); recompute(false); persist();
+      }
+    });
+
+    // Principal rays from tip (ox, oy)
+    const tipY = oy;
+    const drawRay = (pts, dash = false) => {
+      ctx.save(); ctx.strokeStyle = COL.ochre; ctx.lineWidth = 1.6;
+      if (dash) ctx.setLineDash([4, 4]);
+      ctx.beginPath(); pts.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]));
+      ctx.stroke(); ctx.restore();
+    };
+
+    if (!sim.atFocus) {
+      const ix = X(sim.v), iy = Y(sim.hImg);
+      // Ray 1: parallel to axis -> through F'
+      const r1Slope = (cy - tipY) / (X(p.f) - cx);
+      drawRay([[ox, tipY], [cx, tipY], [sim.isVirtual ? w - 24 : clamp(ix, cx, w - 24), tipY + r1Slope * ((sim.isVirtual ? w - 24 : clamp(ix, cx, w - 24)) - cx)]]);
+      // Ray 2: through optical center O straight
+      const r2Slope = (cy - tipY) / (cx - ox);
+      drawRay([[ox, tipY], [sim.isVirtual ? w - 24 : clamp(ix, cx, w - 24), tipY + r2Slope * ((sim.isVirtual ? w - 24 : clamp(ix, cx, w - 24)) - ox)]]);
+      // Ray 3: through F -> parallel (only if u != f)
+      if (Math.abs(p.u - p.f) > 0.15) {
+        const yAtLens = tipY + ((cy - tipY) / (X(-p.f) - ox)) * (cx - ox);
+        drawRay([[ox, tipY], [cx, clamp(yAtLens, 10, h - 10)], [sim.isVirtual ? w - 24 : clamp(ix, cx, w - 24), clamp(yAtLens, 10, h - 10)]]);
+      }
+      if (sim.isVirtual) {
+        // Virtual dashed back-extensions to virtual image on left
+        drawRay([[cx, tipY], [ix, iy]], true);
+        drawRay([[ox, tipY], [ix, iy]], true);
+      }
+      // Image arrow (clamped visually if very far)
+      const inView = ix > 16 && ix < w - 16;
+      if (inView) {
+        arrow(ctx, ix, cy, 0, clamp(iy - cy, -lh * 1.15, lh * 1.15), COL.blue, sim.isVirtual ? '虚像 A\'B\'' : '实像 A\'B\'', { dash: sim.isVirtual, lw: 2.8, labelOff: 16 });
+      } else {
+        drawPill(ctx, `像在画布外 (v=${f1(sim.v)}m)`, sim.v > 0 ? w - 90 : 90, cy - 26, COL.blue);
+      }
+    } else {
+      drawRay([[ox, tipY], [cx, tipY], [w - 24, tipY + ((cy - tipY) / (X(p.f) - cx)) * (w - 24 - cx)]]);
+      drawRay([[ox, tipY], [w - 24, tipY + ((cy - tipY) / (cx - ox)) * (w - 24 - ox)]]);
+      drawPill(ctx, '折射光平行，无穷远处不成像', w * 0.72, cy - 30, COL.ochre);
+    }
+
+    drawPill(ctx, sim.zone, w / 2, h - 18, sim.isVirtual ? COL.blue : COL.green);
+  }
+
   // 9. 1D Collision (Lab vs CM frame)
   function drawCollision(ctx, w, h, p, cur, optVec, optStrobe) {
     const cy = h * 0.56;
@@ -2793,6 +3106,8 @@
     else if (/单摆|摆长|摆球/.test(t)) model = 'pendulum';
     else if (/弹簧|劲度|简谐|振子/.test(t)) model = 'spring';
     else if (/斜面|斜劈|滑块/.test(t)) model = 'incline';
+    else if (/导轨|切割磁感线|安培力|焦耳热|电磁感应/.test(t)) model = 'induction';
+    else if (/凸透镜|焦距|物距|像距|实像|虚像|放大镜/.test(t)) model = 'lens';
     else if (/平抛|斜抛|抛射|抛体/.test(t)) model = 'projectile';
     if (!model) return { ok: false, msg: '未识别到内置模型，可手动点顶部切换，或在工作台点「发给 Eee 拆题」。' };
 
@@ -2828,6 +3143,13 @@
     } else if (model === 'collision') {
       if (/完全非弹性|粘/.test(t)) u.e = 0; else if (/弹性/.test(t)) u.e = 1;
       if (mV !== null) u.m1 = mV; if (vV !== null) u.v1 = vV;
+    } else if (model === 'induction') {
+      if (BV !== null) u.B = BV; if (LV !== null) u.L = LV; if (mV !== null) u.m = mV; if (vV !== null) u.v0 = vV;
+      const RV = grab(/([0-9]+(?:\.[0-9]+)?)\s*[Ω欧]/); if (RV !== null) u.R = RV;
+      const FV = grab(/(?:拉力|外力|F)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)\s*N/i); if (FV !== null) u.F = FV;
+    } else if (model === 'lens') {
+      const fV = grab(/(?:焦距|f)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)/i); if (fV !== null) u.f = fV;
+      const uV = grab(/(?:物距|u)\s*[=为:]?\s*([0-9]+(?:\.[0-9]+)?)/i); if (uV !== null) u.u = uV;
     } else if (model === 'plank') {
       if (muV !== null) u.mu1 = muV; if (vV !== null) u.v10 = vV;
     }
@@ -2890,6 +3212,14 @@
       window.IFApp.askAgent(`请帮我拆解这道物理题（模型：${MODELS[state.model].name}，参数：${JSON.stringify(state.params[state.model])}，题干：${$('problemText').value.trim() || '未填'}）`);
     }
   };
+  window.addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement?.tagName || '').toUpperCase())) return;
+    if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); $('prevBtn').click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); $('nextBtn').click(); }
+    else if (e.key === 'r' || e.key === 'R') { $('replayBtn').click(); }
+    else if (e.key === 'p' || e.key === 'P') { $('presentBtn').click(); }
+  });
   window.addEventListener('resize', drawAll);
 
   boot();
